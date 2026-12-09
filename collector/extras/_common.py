@@ -11,9 +11,10 @@ UA = {"User-Agent": "future-data-collector/1.0"}
 
 def get(url: str, params: dict | None = None, timeout: int = 120, retries: int = 3, **kw) -> requests.Response:
     last = None
+    headers = {**UA, **kw.pop("headers", {})}
     for i in range(retries):
         try:
-            r = requests.get(url, params=params, timeout=timeout, headers={**UA, **kw.pop("headers", {})}, **kw)
+            r = requests.get(url, params=params, timeout=timeout, headers=headers, **kw)
             r.raise_for_status()
             return r
         except requests.RequestException as e:
@@ -69,3 +70,38 @@ def yahoo_daily(ticker: str):
     d = pd.DataFrame({"close": q["close"], "volume": q.get("volume"), "adjclose": adj},
                      index=pd.to_datetime(res["timestamp"], unit="s").normalize())
     return d[~d.index.duplicated(keep="last")].dropna(subset=["close"])
+
+
+# ---------------------------------------------------------------- FRED
+# fred.stlouisfed.org（グラフCSV）はクラウド/GitHub ActionsのIPから応答しないことがある。
+# 環境変数 FRED_API_KEY があれば公式API（api.stlouisfed.org）を使い、無ければCSVを短いタイムアウトで試す。
+# CSVが続けて固まったら残りはすぐ諦める（全体が何時間も止まるのを防ぐ）。
+_FRED_FAILS = 0
+
+
+def fred_csv(sid: str) -> bytes:
+    """FRED系列を「日付,系列ID」の2列CSV（bytes）で返す。欠損は空欄。"""
+    import io
+    import os
+
+    import pandas as pd
+    global _FRED_FAILS
+    key = os.environ.get("FRED_API_KEY")
+    if key:
+        r = get("https://api.stlouisfed.org/fred/series/observations",
+                {"series_id": sid, "api_key": key, "file_type": "json"}, timeout=60)
+        obs = r.json().get("observations", [])
+        df = pd.DataFrame({"observation_date": [o["date"] for o in obs],
+                           sid: pd.to_numeric([o["value"] for o in obs], errors="coerce")})
+        buf = io.StringIO()
+        df.to_csv(buf, index=False)
+        return buf.getvalue().encode("utf-8")
+    if _FRED_FAILS >= 2:
+        raise RuntimeError("FREDのCSVが応答しないため省略（FRED_API_KEY を設定すると公式APIで取得）")
+    try:
+        c = get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": sid}, timeout=30, retries=1).content
+        _FRED_FAILS = 0
+        return c
+    except Exception:
+        _FRED_FAILS += 1
+        raise

@@ -196,9 +196,10 @@ def fetch_wpp(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
 def fetch_fred(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
     frames = []
     for sid, info in cfg["series"].items():
-        r = get("https://fred.stlouisfed.org/graph/fredgraph.csv", {"id": sid})
-        save_raw(out, "fred", f"{sid}.csv", r.content)
-        raw = pd.read_csv(io.BytesIO(r.content))
+        from extras._common import fred_csv  # FRED_API_KEY があれば公式API、無ければCSV
+        content = fred_csv(sid)
+        save_raw(out, "fred", f"{sid}.csv", content)
+        raw = pd.read_csv(io.BytesIO(content))
         date_col = raw.columns[0]
         df = pd.DataFrame({"date": raw[date_col], "value": pd.to_numeric(raw[sid], errors="coerce")})
         df["indicator"], df["country_code"], df["country_name"] = sid, ("JPN" if "JP" in sid else "USA"), ""

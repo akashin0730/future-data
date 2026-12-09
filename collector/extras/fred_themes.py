@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ._common import get, save
+from ._common import fred_csv, save
 
 SOURCE = "fred_themes"
 URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
@@ -112,7 +112,7 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     frames, meta, errors = [], [], []
     for sid, (theme, ja) in SERIES.items():
         try:
-            c = get(URL, {"id": sid}, retries=2).content
+            c = fred_csv(sid)
             save(raw_dir, f"{sid}.csv", c)
             raw = pd.read_csv(io.BytesIO(c))
             frames.append(pd.DataFrame({"indicator": sid, "country_code": "USA", "country_name": "United States",

@@ -12,6 +12,7 @@
 - 公開サイト: https://akashin0730.github.io/future-data/ （主要グラフ・指標一覧・ダウンロード。取得のたびに更新。`collector/build_site.py` と `site_template/`）
 - 成功・失敗の一覧: 各実行ページの Summary と、リポジトリの `status/` フォルダ
 - APIキーはリポジトリに書かず、Settings → Secrets and variables → Actions に登録
+  - `FRED_API_KEY`（FRED。GitHubからはFREDのCSVが応答しないため必須。https://fred.stlouisfed.org/docs/api/api_key.html で無料取得）
   - `ESTAT_APP_ID`（e-Stat）、`SEC_USER_AGENT`（SEC用。例: `future-data you@example.com`）
 - 公開リポジトリのため、再配布できないデータは Actions では取得・公開しない（`collector/public_filter.py`）
   - 除外: Yahoo株価（market_prices / stock_prices / ai_sp500_weight）、予測市場（prediction_markets）、金ETF保有量（gold_etf）、FRED の ※付き系列（Moody's・ICE・S&P・Cboe・ミシガン大など）

@@ -31,6 +31,8 @@ jobs:
       ESTAT_APP_ID: ${{ secrets.ESTAT_APP_ID }}
       SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
       PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: "1"
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,10 +45,12 @@ jobs:
 
       - name: 基本データ（collect.py）
         continue-on-error: true
+        timeout-minutes: 40
         run: python collector/collect.py ${{ inputs.only && format('--only {0}', inputs.only) || '' }}
 
       - name: 追加データ（collect_extras.py）
         continue-on-error: true
+        timeout-minutes: 60
         run: |
           # 再配布できないソース（Yahoo株価・予測市場など）は公開リポジトリでは取得しない
           ONLY="${{ inputs.extras_only }}"
