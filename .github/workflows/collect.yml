@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: write   # Release への成果物アップロードに必要
+  pages: write      # 公開サイト（GitHub Pages）
+  id-token: write
 
 concurrency:
   group: collect-data
@@ -90,4 +92,21 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add status
           git diff --cached --quiet || git commit -m "取得状況を更新 ($(date -u +%F))"
-          git push
+          git pull --rebase -q origin main && git push
+
+      - name: 公開サイトを作る
+        run: python collector/build_site.py --release-url "https://github.com/${{ github.repository }}/releases/tag/data-latest"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy-site:
+    needs: collect
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

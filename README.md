@@ -9,6 +9,7 @@
 すぐ動かしたいときは GitHub の「Actions」→「collect-data」→「Run workflow」。
 
 - 取得したデータ: Releases の **data-latest**（`future_data.sqlite.gz` / `observations.csv.gz` / `tidy.zip` など）。毎回上書き
+- 公開サイト: https://akashin0730.github.io/future-data/ （主要グラフ・指標一覧・ダウンロード。取得のたびに更新。`collector/build_site.py` と `site_template/`）
 - 成功・失敗の一覧: 各実行ページの Summary と、リポジトリの `status/` フォルダ
 - APIキーはリポジトリに書かず、Settings → Secrets and variables → Actions に登録
   - `ESTAT_APP_ID`（e-Stat）、`SEC_USER_AGENT`（SEC用。例: `future-data you@example.com`）
