@@ -20,7 +20,9 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     c = get(URL, headers={"User-Agent": "Mozilla/5.0"}).content
     save(raw_dir, "GLD_US_archive_EN.csv", c)
     txt = c.decode("utf-8", errors="ignore").splitlines()
-    hdr = next(i for i, l in enumerate(txt[:20]) if l.lower().startswith("date"))
+    hdr = next((i for i, l in enumerate(txt[:40]) if l.strip().strip('"').lower().startswith("date")), None)
+    if hdr is None:  # CSVでない応答（ブロック画面など）。原因が分かるよう先頭を出す
+        raise ValueError(f"CSVの見出し行が見つかりません（{len(c)} bytes）: {c[:120]!r}")
     d = pd.read_csv(io.StringIO("\n".join(txt[hdr:])))
     d.columns = [x.strip() for x in d.columns]
     date = pd.to_datetime(d["Date"], errors="coerce", format="mixed")
