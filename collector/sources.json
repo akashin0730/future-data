@@ -1,0 +1,291 @@
+{
+  "_comment": "取得する指標の設定。項目を足し引きするだけで collect.py の取得対象が変わります。",
+  "worldbank": {
+    "date_range": "1960:2030",
+    "indicators": {
+      "SP.POP.TOTL": {
+        "theme": "人口",
+        "name": "総人口"
+      },
+      "SP.POP.GROW": {
+        "theme": "人口",
+        "name": "人口増加率(%)"
+      },
+      "SP.DYN.TFRT.IN": {
+        "theme": "人口",
+        "name": "合計特殊出生率"
+      },
+      "SP.DYN.LE00.IN": {
+        "theme": "人口",
+        "name": "平均寿命"
+      },
+      "SP.POP.65UP.TO.ZS": {
+        "theme": "人口",
+        "name": "65歳以上人口比率(%)"
+      },
+      "SP.POP.1564.TO.ZS": {
+        "theme": "人口",
+        "name": "生産年齢人口比率(%)"
+      },
+      "SP.URB.TOTL.IN.ZS": {
+        "theme": "人口",
+        "name": "都市人口比率(%)"
+      },
+      "SM.POP.NETM": {
+        "theme": "人口",
+        "name": "純移民数"
+      },
+      "NY.GDP.MKTP.CD": {
+        "theme": "経済",
+        "name": "名目GDP(USD)"
+      },
+      "NY.GDP.MKTP.KD.ZG": {
+        "theme": "経済",
+        "name": "実質GDP成長率(%)"
+      },
+      "NY.GDP.PCAP.PP.CD": {
+        "theme": "経済",
+        "name": "1人当たりGDP(PPP)"
+      },
+      "FP.CPI.TOTL.ZG": {
+        "theme": "経済",
+        "name": "インフレ率(CPI, %)"
+      },
+      "SL.UEM.TOTL.ZS": {
+        "theme": "経済",
+        "name": "失業率(%)"
+      },
+      "GC.DOD.TOTL.GD.ZS": {
+        "theme": "経済",
+        "name": "中央政府債務(GDP比%)"
+      },
+      "NE.EXP.GNFS.ZS": {
+        "theme": "経済",
+        "name": "輸出(GDP比%)"
+      },
+      "BX.KLT.DINV.WD.GD.ZS": {
+        "theme": "経済",
+        "name": "対内直接投資(GDP比%)"
+      },
+      "SI.POV.GINI": {
+        "theme": "社会",
+        "name": "ジニ係数"
+      },
+      "GB.XPD.RSDV.GD.ZS": {
+        "theme": "技術",
+        "name": "研究開発費(GDP比%)"
+      },
+      "IT.NET.USER.ZS": {
+        "theme": "技術",
+        "name": "インターネット利用率(%)"
+      },
+      "EG.USE.PCAP.KG.OE": {
+        "theme": "エネルギー",
+        "name": "1人当たりエネルギー消費"
+      },
+      "MS.MIL.XPND.GD.ZS": {
+        "theme": "政治・安全保障",
+        "name": "軍事費(GDP比%)"
+      }
+    },
+    "wgi_indicators": {
+      "_comment": "世界ガバナンス指標(WGI)。世界銀行API source=3。2026年にコードが GOV_WGI_* に変更",
+      "GOV_WGI_VA.EST": {
+        "theme": "政治",
+        "name": "言論と説明責任"
+      },
+      "GOV_WGI_PV.EST": {
+        "theme": "政治",
+        "name": "政治的安定と暴力の不在"
+      },
+      "GOV_WGI_GE.EST": {
+        "theme": "政治",
+        "name": "政府の有効性"
+      },
+      "GOV_WGI_RQ.EST": {
+        "theme": "政治",
+        "name": "規制の質"
+      },
+      "GOV_WGI_RL.EST": {
+        "theme": "政治",
+        "name": "法の支配"
+      },
+      "GOV_WGI_CC.EST": {
+        "theme": "政治",
+        "name": "汚職の抑制"
+      }
+    }
+  },
+  "imf_weo": {
+    "_comment": "IMF World Economic Outlook。過去実績に加えIMF自身の5年先予測を含む。DataMapper API→新SDMX APIの順に試す",
+    "indicators": {
+      "NGDP_RPCH": {
+        "theme": "経済",
+        "name": "実質GDP成長率(%) ※予測含む"
+      },
+      "NGDPD": {
+        "theme": "経済",
+        "name": "名目GDP(10億USD) ※予測含む"
+      },
+      "PPPGDP": {
+        "theme": "経済",
+        "name": "GDP(PPP, 10億国際ドル) ※予測含む"
+      },
+      "NGDPDPC": {
+        "theme": "経済",
+        "name": "1人当たり名目GDP(USD) ※予測含む"
+      },
+      "PCPIPCH": {
+        "theme": "経済",
+        "name": "インフレ率(%) ※予測含む"
+      },
+      "LUR": {
+        "theme": "経済",
+        "name": "失業率(%) ※予測含む"
+      },
+      "GGXWDG_NGDP": {
+        "theme": "経済",
+        "name": "政府総債務(GDP比%) ※予測含む"
+      },
+      "BCA_NGDPD": {
+        "theme": "経済",
+        "name": "経常収支(GDP比%) ※予測含む"
+      },
+      "LP": {
+        "theme": "人口",
+        "name": "人口(百万人) ※予測含む"
+      }
+    },
+    "sdmx_urls": [
+      "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/.{code}.A",
+      "https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/WEO/+/*.{code}.A"
+    ]
+  },
+  "un_wpp": {
+    "_comment": "国連 世界人口推計。2100年までの将来推計。新版が出たら editions の先頭に追加",
+    "editions": [
+      "2026",
+      "2024"
+    ],
+    "url_template": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP{edition}_Demographic_Indicators_Medium.csv.gz",
+    "columns": {
+      "TPopulation1July": "総人口(千人, 7月1日)",
+      "PopGrowthRate": "人口増加率(%)",
+      "MedianAgePop": "年齢中央値",
+      "TFR": "合計特殊出生率",
+      "LEx": "平均寿命",
+      "NetMigrations": "純移動数(千人)",
+      "Births": "出生数(千人)",
+      "Deaths": "死亡数(千人)",
+      "PopDensity": "人口密度"
+    }
+  },
+  "fred": {
+    "_comment": "米連銀セントルイス。APIキー不要のCSV出力を使用",
+    "series": {
+      "GDPC1": {
+        "theme": "米国経済",
+        "name": "米実質GDP(四半期)"
+      },
+      "CPIAUCSL": {
+        "theme": "米国経済",
+        "name": "米CPI(月次)"
+      },
+      "UNRATE": {
+        "theme": "米国経済",
+        "name": "米失業率(月次)"
+      },
+      "FEDFUNDS": {
+        "theme": "米国経済",
+        "name": "FF金利(月次)"
+      },
+      "DGS10": {
+        "theme": "金融市場",
+        "name": "米10年国債利回り(日次)"
+      },
+      "T10Y2Y": {
+        "theme": "金融市場",
+        "name": "米10年-2年金利差(景気後退シグナル)"
+      },
+      "USREC": {
+        "theme": "米国経済",
+        "name": "米景気後退期フラグ"
+      },
+      "DEXJPUS": {
+        "theme": "金融市場",
+        "name": "円ドル相場(日次)"
+      },
+      "DCOILWTICO": {
+        "theme": "資源",
+        "name": "WTI原油価格(日次)"
+      },
+      "IRLTLT01JPM156N": {
+        "theme": "日本経済",
+        "name": "日本長期金利(月次)"
+      }
+    }
+  },
+  "owid_grapher": {
+    "_comment": "Our World in Data のチャートCSV。V-Dem等の政治指標を手軽に取得できる",
+    "charts": {
+      "electoral-democracy-index": {
+        "theme": "政治",
+        "name": "選挙民主主義指数(V-Dem)"
+      },
+      "liberal-democracy-index": {
+        "theme": "政治",
+        "name": "自由民主主義指数(V-Dem)"
+      },
+      "political-regime": {
+        "theme": "政治",
+        "name": "政治体制分類(Regimes of the World)"
+      },
+      "human-rights-index-vdem": {
+        "theme": "政治",
+        "name": "人権指数(V-Dem)"
+      }
+    }
+  },
+  "github_csv": {
+    "_comment": "GitHubで公開されている整形済みデータ。columns で使う列を限定（全列だと数百万行になるため）",
+    "files": {
+      "owid_co2": {
+        "url": "https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv",
+        "theme": "環境",
+        "name": "OWID CO2・温室効果ガス",
+        "columns": [
+          "co2",
+          "co2_per_capita",
+          "share_global_co2",
+          "total_ghg",
+          "ghg_per_capita",
+          "co2_per_gdp",
+          "consumption_co2"
+        ]
+      },
+      "owid_energy": {
+        "url": "https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-data.csv",
+        "theme": "エネルギー",
+        "name": "OWID エネルギー",
+        "columns": [
+          "primary_energy_consumption",
+          "energy_per_capita",
+          "fossil_share_energy",
+          "renewables_share_energy",
+          "low_carbon_share_energy",
+          "electricity_generation",
+          "nuclear_share_elec",
+          "solar_share_elec",
+          "wind_share_elec",
+          "oil_production",
+          "gas_production",
+          "coal_production"
+        ]
+      }
+    }
+  },
+  "estat": {
+    "_comment": "政府統計の総合窓口(e-Stat)。環境変数 ESTAT_APP_ID にアプリケーションIDを設定し、取得したい統計表IDを stats_data_ids に追加",
+    "stats_data_ids": {}
+  }
+}
