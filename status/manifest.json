@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-09T18:06:25.236436+00:00",
+  "started_at": "2026-12-09T22:41:56.166570+00:00",
   "sources": {
     "worldbank": {
       "status": "ok",
@@ -14,8 +14,8 @@
       "rows": 754245
     },
     "fred": {
-      "status": "error",
-      "error": "HTTPSConnectionPool(host='fred.stlouisfed.org', port=443): Read timed out. (read timeout=30)"
+      "status": "ok",
+      "rows": 58032
     },
     "owid": {
       "status": "ok",
@@ -30,6 +30,6 @@
       "error": "ESTAT_APP_ID が未設定、または stats_data_ids が空のためスキップ"
     }
   },
-  "total_rows": 1532756,
-  "finished_at": "2026-12-09T18:07:31.770230+00:00"
+  "total_rows": 1590788,
+  "finished_at": "2026-12-09T22:44:59.132471+00:00"
 }
