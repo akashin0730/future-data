@@ -45,7 +45,17 @@ jobs:
 
       - name: 追加データ（collect_extras.py）
         continue-on-error: true
-        run: python collector/collect_extras.py ${{ inputs.extras_only && format('--only {0}', inputs.extras_only) || '' }}
+        run: |
+          # 再配布できないソース（Yahoo株価・予測市場など）は公開リポジトリでは取得しない
+          ONLY="${{ inputs.extras_only }}"
+          if [ -z "$ONLY" ]; then
+            ONLY=$(python -c "import sys;sys.path.insert(0,'collector');import public_filter as f,collect_extras as c;print(' '.join(s for s in c.list_sources() if s not in f.RESTRICTED_SOURCES))")
+          fi
+          python collector/collect_extras.py --only $ONLY
+
+      - name: 再配布できないデータを除去
+        if: always()
+        run: python collector/public_filter.py
 
       - name: 結果の要約
         if: always()
@@ -59,7 +69,7 @@ jobs:
           zip -qr ../tidy.zip tidy
           ls -la
 
-      - name: Release「data-latest」を更新（非公開リポジトリなら非公開）
+      - name: Release「data-latest」を更新（公開）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

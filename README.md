@@ -12,7 +12,9 @@
 - 成功・失敗の一覧: 各実行ページの Summary と、リポジトリの `status/` フォルダ
 - APIキーはリポジトリに書かず、Settings → Secrets and variables → Actions に登録
   - `ESTAT_APP_ID`（e-Stat）、`SEC_USER_AGENT`（SEC用。例: `future-data you@example.com`）
-- Yahoo株価・予測市場のデータは再配布不可のため、リポジトリを公開する場合も Release は非公開のまま扱うこと
+- 公開リポジトリのため、再配布できないデータは Actions では取得・公開しない（`collector/public_filter.py`）
+  - 除外: Yahoo株価（market_prices / stock_prices / ai_sp500_weight）、予測市場（prediction_markets）、金ETF保有量（gold_etf）、FRED の ※付き系列（Moody's・ICE・S&P・Cboe・ミシガン大など）
+  - これらは PC で `run_extras_windows.bat` を実行したときだけ手元に取得し、動画では出典を明記して引用する
 
 ## 実行方法（Windows）
 
