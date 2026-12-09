@@ -1,0 +1,65 @@
+{
+  "bis_credit": {
+    "status": "ok",
+    "rows": 256291,
+    "indicators": 42,
+    "at": "2026-12-09T18:07:42.953274+00:00"
+  },
+  "commodities": {
+    "status": "ok",
+    "rows": 50587,
+    "indicators": 71,
+    "at": "2026-12-09T18:07:43.826626+00:00"
+  },
+  "fed_ebp": {
+    "status": "ok",
+    "rows": 1938,
+    "indicators": 3,
+    "at": "2026-12-09T18:07:44.043451+00:00"
+  },
+  "finra_margin": {
+    "status": "ok",
+    "rows": 917,
+    "indicators": 3,
+    "at": "2026-12-09T18:07:44.413736+00:00"
+  },
+  "fred_themes": {
+    "status": "error",
+    "error": "No objects to concatenate",
+    "at": "2026-12-09T18:08:48.679966+00:00"
+  },
+  "ipcc_ssp": {
+    "status": "ok",
+    "rows": 236610,
+    "indicators": 35,
+    "at": "2026-12-09T18:08:55.849031+00:00"
+  },
+  "market_history": {
+    "status": "ok",
+    "rows": 35752,
+    "indicators": 11,
+    "at": "2026-12-09T18:08:56.653665+00:00"
+  },
+  "nyfed_recession": {
+    "status": "error",
+    "error": "Excel file format cannot be determined, you must specify an engine manually.",
+    "at": "2026-12-09T18:08:57.062485+00:00"
+  },
+  "owid_more": {
+    "status": "ok",
+    "rows": 211107,
+    "indicators": 28,
+    "at": "2026-12-09T18:09:56.459711+00:00"
+  },
+  "sec_ai_capex": {
+    "status": "error",
+    "error": "No objects to concatenate",
+    "at": "2026-12-09T18:14:03.596922+00:00"
+  },
+  "spf_forecasts": {
+    "status": "ok",
+    "rows": 9338,
+    "indicators": 58,
+    "at": "2026-12-09T18:14:05.955588+00:00"
+  }
+}
