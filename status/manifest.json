@@ -1,10 +1,35 @@
 {
-  "started_at": "2026-12-10T01:56:25.579208+00:00",
+  "started_at": "2026-12-10T01:59:05.649367+00:00",
   "sources": {
+    "worldbank": {
+      "status": "ok",
+      "rows": 285993
+    },
+    "imf": {
+      "status": "ok",
+      "rows": 80470
+    },
+    "un_wpp": {
+      "status": "ok",
+      "rows": 754245
+    },
+    "fred": {
+      "status": "ok",
+      "rows": 58032
+    },
+    "owid": {
+      "status": "ok",
+      "rows": 102430
+    },
+    "github_csv": {
+      "status": "ok",
+      "rows": 309618
+    },
     "estat": {
       "status": "error",
       "error": "ESTAT_APP_ID が未設定、または stats_data_ids が空のためスキップ"
     }
   },
-  "finished_at": "2026-12-10T01:56:25.579403+00:00"
+  "total_rows": 1590788,
+  "finished_at": "2026-12-10T01:59:43.709707+00:00"
 }
