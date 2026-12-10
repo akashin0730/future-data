@@ -77,8 +77,8 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     n = cap.notna().sum(axis=1)
     print(f"   月数 {len(n)}、銘柄数/月: 最小 {n.min()} 中央 {int(n.median())} 最大 {n.max()}、"
           f"期間 {cap.index.min()}〜{cap.index.max()}")
-    # 各月の銘柄数が少なすぎる月（古い時期）は除外。基準は「多い月の銘柄数」の8割
-    total = total[n >= 0.8 * n.max()]
+    # 各月の銘柄数が少なすぎる月は除外（現構成銘柄の4割未満）。古い時期は上場前の銘柄が抜けるため比率はやや過大になりうる
+    total = total[n >= 0.4 * n.max()]
     dates = total.index.strftime("%Y-%m-%d")
     rows = [pd.DataFrame({"indicator": "sp500_total_cap", "country_name": "S&P500(現構成銘柄)",
                           "date": dates, "value": total.values / 1e9})]
