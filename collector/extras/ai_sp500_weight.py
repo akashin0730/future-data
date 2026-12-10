@@ -60,6 +60,8 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
             errs.append(tic)
             print(f"   !! {tic}: {e}")
     print(f"   取得 {len(caps)}社 / 失敗 {len(errs)}社: {errs[:30]}")
+    if len(caps) < 50:  # SEC拒否などでほぼ取れていない
+        raise RuntimeError(f"時価総額を計算できた銘柄が{len(caps)}社だけ（SEC_USER_AGENT 未設定の可能性）")
     cap = pd.DataFrame(caps)
     total = cap.sum(axis=1, min_count=1)
     # 各月の銘柄数が少なすぎる月（古い時期）は除外
