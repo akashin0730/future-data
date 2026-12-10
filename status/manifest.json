@@ -1,10 +1,10 @@
 {
-  "started_at": "2026-12-09T22:58:15.690167+00:00",
+  "started_at": "2026-12-10T01:56:25.579208+00:00",
   "sources": {
     "estat": {
       "status": "error",
       "error": "ESTAT_APP_ID が未設定、または stats_data_ids が空のためスキップ"
     }
   },
-  "finished_at": "2026-12-09T22:58:15.690410+00:00"
+  "finished_at": "2026-12-10T01:56:25.579403+00:00"
 }

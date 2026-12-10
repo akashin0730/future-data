@@ -1,12 +1,8 @@
 {
   "sec_ai_capex": {
-    "status": "error",
-    "error": "No objects to concatenate",
-    "at": "2026-12-09T22:58:16.367922+00:00"
-  },
-  "gold_etf": {
-    "status": "error",
-    "error": "CSVの見出し行が見つかりません（697285 bytes）: b'%PDF-1.5\\r\\n%\\xe2\\xe3\\xcf\\xd3\\r\\n2 0 obj\\r\\n<<\\r\\n/Type /XObject\\r\\n/Subtype /Image\\r\\n/Width 1489\\r\\n/Height 680\\r\\n/ColorSpace /DeviceGray\\r\\n/BitsP'",
-    "at": "2026-12-09T22:58:16.646232+00:00"
+    "status": "ok",
+    "rows": 11790,
+    "indicators": 214,
+    "at": "2026-12-10T01:56:35.802766+00:00"
   }
 }
