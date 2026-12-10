@@ -81,6 +81,7 @@ jobs:
           ls -la
 
       - name: Release「data-latest」を更新（公開）
+        if: ${{ !inputs.only && !inputs.extras_only }}  # 一部だけの試し実行では公開データを上書きしない
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -92,6 +93,7 @@ jobs:
           gh release edit $TAG --notes "更新: $(date -u +%Y-%m-%dT%H:%MZ)（run ${{ github.run_id }}）"
 
       - name: 取得状況をリポジトリに記録
+        if: ${{ !inputs.only && !inputs.extras_only }}  # 一部だけの試し実行では公開データを上書きしない
         run: |
           mkdir -p status
           cp data/manifest.json status/ 2>/dev/null || true
@@ -104,14 +106,17 @@ jobs:
           git pull --rebase -q origin main && git push
 
       - name: 公開サイトを作る
+        if: ${{ !inputs.only && !inputs.extras_only }}  # 一部だけの試し実行では公開データを上書きしない
         run: python collector/build_site.py --release-url "https://github.com/${{ github.repository }}/releases/tag/data-latest"
 
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ !inputs.only && !inputs.extras_only }}  # 一部だけの試し実行では公開データを上書きしない
         with:
           path: site
 
   deploy-site:
     needs: collect
+    if: ${{ !inputs.only && !inputs.extras_only }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
