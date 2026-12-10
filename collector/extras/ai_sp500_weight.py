@@ -31,7 +31,17 @@ LIC = "株価: Yahoo Finance（引用のみ）、株式数: 米SEC（パブリ�
 
 def _shares(cik: int) -> pd.Series:
     j = sec_companyfacts(cik)
-    items = j.get("facts", {}).get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+    facts = j.get("facts", {})
+    items = facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
+    if not items:  # Alphabet・Meta など複数クラスの会社は dei に無いことがある → 決算の株式数で代用
+        for tag in ("WeightedAverageNumberOfDilutedSharesOutstanding", "CommonStockSharesOutstanding",
+                    "WeightedAverageNumberOfSharesOutstandingBasic"):
+            items = facts.get("us-gaap", {}).get(tag, {}).get("units", {}).get("shares", [])
+            if items:
+                d = pd.DataFrame(items)
+                d = d[d["form"].astype(str).str.match(r"10-[QK]")] if "form" in d else d
+                d["end"] = pd.to_datetime(d["end"])
+                return d.sort_values(["end", "filed"]).drop_duplicates("end", keep="last").set_index("end")["val"].astype(float)
     d = pd.DataFrame(items)
     if d.empty:
         return pd.Series(dtype=float)
@@ -64,8 +74,11 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         raise RuntimeError(f"時価総額を計算できた銘柄が{len(caps)}社だけ（SEC_USER_AGENT 未設定の可能性）")
     cap = pd.DataFrame(caps)
     total = cap.sum(axis=1, min_count=1)
-    # 各月の銘柄数が少なすぎる月（古い時期）は除外
-    total = total[cap.notna().sum(axis=1) >= 0.8 * cap.shape[1]]
+    n = cap.notna().sum(axis=1)
+    print(f"   月数 {len(n)}、銘柄数/月: 最小 {n.min()} 中央 {int(n.median())} 最大 {n.max()}、"
+          f"期間 {cap.index.min()}〜{cap.index.max()}")
+    # 各月の銘柄数が少なすぎる月（古い時期）は除外。基準は「多い月の銘柄数」の8割
+    total = total[n >= 0.8 * n.max()]
     dates = total.index.strftime("%Y-%m-%d")
     rows = [pd.DataFrame({"indicator": "sp500_total_cap", "country_name": "S&P500(現構成銘柄)",
                           "date": dates, "value": total.values / 1e9})]
