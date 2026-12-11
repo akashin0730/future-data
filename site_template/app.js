@@ -1,68 +1,590 @@
-const COLORS = ["#2a78d6", "#d0702a", "#2f9e6e", "#a05cc6"];
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+"use strict";
+// 静かな水の未来予測 — データサイト
+// 画面: #/ トップ, #/t/<テーマ>, #/d/<指標>?c=JPN,USA, #/c 国一覧, #/c/<国>, #/all?q=..&t=.., #/about
+
+const COLORS = ["#2a78d6", "#d0702a", "#2f9e6e", "#a05cc6", "#c4473a", "#6b7a8f"];
+const MAX_COUNTRIES = 6;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const view = $("#view"), qInput = $("#q"), sug = $("#suggest");
+
+let D = null;                 // index.json
+const cache = new Map();      // 指標id → 時系列
+let charts = [];              // 表示中の Chart
+const byId = new Map();       // 指標id → 指標
+let countryByCode = new Map();
+
+// ---------- 文字の正規化と検索 ----------
+const norm = s => String(s ?? "").normalize("NFKC").toLowerCase()
+  .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))  // カタカナ→ひらがな
+  .replace(/[\s・()（）「」、,.\-_/:]+/g, " ").trim();
+
+const COUNTRY_ALIASES = {
+  USA: ["米国", "アメリカ", "米", "us", "usa", "united states"], GBR: ["英国", "イギリス", "uk"], CHN: ["中国"],
+  KOR: ["韓国"], DEU: ["ドイツ", "独"], FRA: ["フランス"], JPN: ["日本", "japan"], WLD: ["世界", "全世界", "world"],
+  EMU: ["ユーロ圏", "ユーロ"], EUU: ["eu", "欧州連合"], RUS: ["ロシア"], TWN: ["台湾"], IND: ["インド"],
+};
+// 言い換え（キーワード → どれかに当たればOK）
+const SYNONYMS = {
+  "金": ["金価格", "金 価格", "gold", "金 マクロ", "金 コモディティ"], "ゴールド": ["金価格", "金 価格", "gold"],
+  "景気後退": ["景気後退", "リセッション", "recession", "逆イールド", "金利差", "サーム"],
+  "リセッション": ["景気後退", "リセッション", "recession", "金利差", "サーム"],
+  "逆イールド": ["金利差"], "株": ["s&p", "株", "cape", "per"], "株価": ["株価", "s&p"], "ai": ["ai", "人工知能", "設備投資", "情報処理"],
+  "少子化": ["出生率", "出生数", "tfr"], "高齢化": ["65歳", "老年", "年齢中央値", "平均寿命"],
+  "物価": ["インフレ", "cpi", "物価", "pce"], "借金": ["債務"], "為替": ["円ドル", "ドル"], "円安": ["円ドル"],
+  "原油": ["原油", "oil", "wti", "ブレント"], "石油": ["原油", "石油"], "失業": ["失業"], "雇用": ["雇用", "失業"],
+  "バブル": ["バブル", "cape", "与信", "信用", "マージン", "バフェット"], "半導体": ["半導体", "nvidia", "micron", "intel"],
+  "温暖化": ["co2", "温室効果"], "人口": ["人口"], "将来": ["ssp", "予測", "見通し", "推計"], "予測": ["予測", "見通し", "ssp", "推計"],
+};
+
+let countryNames = [];  // [正規化名, 国コード]（長い順）
+function buildCountryNames() {
+  const list = [];
+  for (const c of D.countries) {
+    if (c.ja) list.push([norm(c.ja), c.code]);
+    if (c.en && c.kind === "country") list.push([norm(c.en), c.code]);
+    for (const a of COUNTRY_ALIASES[c.code] || []) list.push([norm(a), c.code]);
+  }
+  countryNames = list.filter(([n]) => n.length >= 2 || /[^\x00-\x7f]/.test(n)).sort((a, b) => b[0].length - a[0].length);
+}
+
+// 検索語から国を取り出す。「日本出生率」のように続けて書いても拾う
+function splitQuery(q) {
+  let rest = " " + norm(q) + " ";
+  const found = [];
+  for (const [n, code] of countryNames) {
+    if (found.length >= MAX_COUNTRIES) break;
+    const ascii = /^[\x00-\x7f]+$/.test(n);
+    const i = ascii ? rest.indexOf(" " + n + " ") : rest.indexOf(n);
+    if (i < 0) continue;
+    if (n.length === 1 && rest.trim() !== n) {
+      // 「米」「独」など1文字は、語の頭にあるときだけ国とみなす（「米国債」の米などを除くため2文字以上を優先）
+      if (!(rest.slice(i - 1, i) === " ")) continue;
+    }
+    if (!found.includes(code)) found.push(code);
+    rest = rest.slice(0, i) + " " + rest.slice(i + (ascii ? n.length + 2 : n.length)) ;
+    rest = " " + rest.trim() + " ";
+  }
+  return {codes: found, words: rest.trim() ? rest.trim().split(/\s+/) : []};
+}
+
+function hay(ind) {
+  return ind._h ??= {
+    n: norm(ind.n), o: norm(ind.o + " " + ind.i + " " + ind.s), t: norm(ind.t),
+  };
+}
+
+function scoreInd(ind, words) {
+  if (!words.length) return 1;
+  const h = hay(ind);
+  let total = 0;
+  for (const w of words) {
+    // 「金」1文字は「金利」「資金」にも当たるので、言い換え（金価格・gold・金関連の分野）だけで探す
+    const alts = w === "金" ? SYNONYMS[w].map(norm) : [w, ...(SYNONYMS[w] || []).map(norm)];
+    let best = 0;
+    for (const a of alts) {
+      const exact = a === w ? 1 : 0.8;
+      if (h.n.startsWith(a)) best = Math.max(best, 100 * exact);
+      else if (h.n.includes(a)) best = Math.max(best, 60 * exact);
+      else if (h.t.includes(a)) best = Math.max(best, 25 * exact);
+      else if (h.o.includes(a)) best = Math.max(best, 15 * exact);
+    }
+    if (!best) return 0;
+    total += best;
+  }
+  return total - Math.min(ind.n.length, 60) / 10;  // 同点なら短い名前を先に
+}
+
+function hasCountry(ind, code) {
+  if (!ind.c.length) return code === "USA";  // 国コードなしの系列は米国のデータ
+  const k = D.countries.findIndex(c => c.code === code);
+  return ind.c.includes(k);
+}
+
+function search(q, limit = 200) {
+  const {codes, words} = splitQuery(q);
+  let res = [];
+  for (const ind of D.inds) {
+    if (codes.length && !codes.some(c => hasCountry(ind, c))) continue;
+    const s = scoreInd(ind, words);
+    if (s > 0) res.push([s + keyBoost(ind, codes), ind]);
+  }
+  res.sort((a, b) => b[0] - a[0]);
+  return {codes, words, items: res.slice(0, limit).map(r => r[1]), total: res.length};
+}
+const keyBoost = (ind, codes) => (codes.length && D.country_key.includes(ind.id) ? 30 : 0) + (ind.c.length > 50 ? 2 : 0);
+
+// ---------- 表示の補助 ----------
+function fmt(v) {
+  if (v == null || !isFinite(v)) return "–";
+  const a = Math.abs(v);
+  if (a >= 1e12) return (v / 1e12).toLocaleString("ja-JP", {maximumFractionDigits: 2}) + "兆";
+  if (a >= 1e8) return (v / 1e8).toLocaleString("ja-JP", {maximumFractionDigits: 2}) + "億";
+  if (a >= 1e5) return (v / 1e4).toLocaleString("ja-JP", {maximumFractionDigits: 1}) + "万";
+  return v.toLocaleString("ja-JP", {maximumFractionDigits: a >= 100 ? 1 : a >= 1 ? 2 : 3});
+}
+const fmtX = x => typeof x === "number" ? `${x}年` : x.length >= 10 && x.endsWith("-01") ? `${x.slice(0, 4)}年${+x.slice(5, 7)}月` : x.replace(/-/g, "/");
+const cname = code => { const c = countryByCode.get(code); return c ? (c.ja || c.en) : (code || "米国"); };
+const indLink = (ind, codes) => `#/d/${ind.id}${codes && codes.length ? "?c=" + codes.join(",") : ""}`;
+const span = ind => `${String(ind.f).slice(0, 4)}〜${String(ind.l).slice(0, 4)}`;
+
+function setTitle(t) { document.title = t ? `${t} | 静かな水の未来予測` : "静かな水の未来予測"; }
+
+function destroyCharts() { charts.forEach(c => c.destroy()); charts = []; }
+
+async function loadSeries(id) {
+  if (!cache.has(id)) cache.set(id, fetch(`s/${id}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }));
+  return cache.get(id);
+}
 
 const recessionPlugin = {
   id: "rec",
   beforeDatasetsDraw(chart, _a, opts) {
+    if (!opts.periods?.length) return;
     const {ctx, chartArea: a, scales: {x}} = chart;
-    ctx.save(); ctx.fillStyle = "rgba(128,128,128,0.18)";
-    for (const [s, e] of opts.periods || []) {
-      const x0 = Math.max(x.getPixelForValue(new Date(s)), a.left), x1 = Math.min(x.getPixelForValue(new Date(e)), a.right);
+    ctx.save(); ctx.fillStyle = "rgba(128,128,128,0.16)";
+    for (const [s, e] of opts.periods) {
+      const x0 = Math.max(x.getPixelForValue(new Date(s).getTime()), a.left), x1 = Math.min(x.getPixelForValue(new Date(e).getTime()), a.right);
       if (x1 > x0) ctx.fillRect(x0, a.top, x1 - x0, a.bottom - a.top);
     }
     ctx.restore();
   }
 };
 
-fetch("data.json").then(r => r.json()).then(d => {
-  document.getElementById("updated").textContent = ` 最終更新: ${new Date(d.updated).toLocaleString("ja-JP")}`;
-  const rel = document.getElementById("release");
-  if (d.release_url) rel.href = d.release_url;
-
-  const root = document.getElementById("charts"), nav = document.getElementById("themes");
-  let theme = null;
-  d.charts.forEach((c, i) => {
-    if (c.theme !== theme) {
-      theme = c.theme;
-      root.insertAdjacentHTML("beforeend", `<h2 class="theme-h" id="t-${i}">${esc(theme)}</h2>`);
-      nav.insertAdjacentHTML("beforeend", `<a href="#t-${i}">${esc(theme)}</a>`);
-    }
-    root.insertAdjacentHTML("beforeend",
-      `<div class="card"><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p><div class="canvas"><canvas id="c${i}"></canvas></div></div>`);
-    new Chart(document.getElementById(`c${i}`), {
-      type: "line",
-      data: {datasets: c.series.map((s, k) => ({
-        label: s.label, data: s.data.map(([x, y]) => ({x, y})),
-        borderColor: COLORS[k % COLORS.length], backgroundColor: COLORS[k % COLORS.length],
-        borderWidth: 1.5, pointRadius: 0, tension: 0
-      }))},
-      options: {
-        responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-        interaction: {mode: "nearest", axis: "x", intersect: false},
-        scales: {x: {type: "time", time: {unit: "year"}, grid: {display: false}}},
-        plugins: {legend: {display: c.series.length > 1}, rec: {periods: d.recessions}}
+// series: [{label, data:[[x,y]...]}], kind: "year" | "date"
+function drawChart(canvas, series, kind, {recessions = false, from = null} = {}) {
+  const xv = x => kind === "year" ? x : new Date(x).getTime();
+  const lo = from == null ? null : (kind === "year" ? from : new Date(`${from}-01-01`).getTime());
+  const allX = series.flatMap(s => s.data.length ? [xv(s.data[s.data.length - 1][0])] : []);
+  const hiX = allX.length ? Math.max(...allX) : null;
+  const ch = new Chart(canvas, {
+    type: "line",
+    data: {datasets: series.map((s, k) => ({
+      label: s.label, data: s.data.map(([x, y]) => ({x: xv(x), y})),
+      borderColor: s.color || COLORS[k % COLORS.length], backgroundColor: s.color || COLORS[k % COLORS.length],
+      borderWidth: 1.8, pointRadius: s.data.length < 40 ? 2 : 0, tension: 0, spanGaps: true,
+      borderDash: s.dash ? [5, 4] : undefined,
+    }))},
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true,
+      interaction: {mode: "nearest", axis: "x", intersect: false},
+      scales: {
+        x: kind === "year"
+          ? {type: "linear", min: lo ?? undefined, max: hiX ?? undefined, ticks: {callback: v => String(v), maxTicksLimit: 8}, grid: {display: false}}
+          : {type: "time", min: lo ?? undefined, max: hiX ?? undefined, time: {tooltipFormat: "yyyy/MM/dd"}, grid: {display: false}, ticks: {maxTicksLimit: 8}},
+        y: {ticks: {callback: v => fmt(v)}},
       },
-      plugins: [recessionPlugin]
-    });
+      plugins: {
+        legend: {display: series.length > 1, labels: {boxWidth: 12}},
+        tooltip: {callbacks: {
+          title: items => items.length ? (kind === "year" ? `${items[0].raw.x}年` : new Date(items[0].raw.x).toLocaleDateString("ja-JP")) : "",
+          label: it => `${it.dataset.label}: ${fmt(it.raw.y)}`,
+        }},
+        rec: {periods: recessions && kind === "date" ? D.recessions : []},
+      },
+    },
+    plugins: [recessionPlugin],
   });
+  charts.push(ch);
+  return ch;
+}
 
-  const st = document.querySelector("#status tbody");
-  for (const m of Object.values(d.manifests)) {
-    for (const [name, r] of Object.entries(m.sources || m)) {
-      if (typeof r !== "object") continue;
-      st.insertAdjacentHTML("beforeend",
-        `<tr><td>${esc(name)}</td><td>${r.status === "ok" ? "✅ 取得" : "⚠️ 失敗"}</td><td>${r.rows ? Number(r.rows).toLocaleString() : ""}</td></tr>`);
-    }
-  }
+function sparkline(data, w = 160, h = 40) {
+  const pts = data.slice(-Math.min(data.length, 240));
+  const ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), r = hi - lo || 1;
+  const d = pts.map((p, i) => `${(i / (pts.length - 1 || 1) * w).toFixed(1)},${(h - 2 - (p[1] - lo) / r * (h - 4)).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${d}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
 
-  const tb = document.querySelector("#inds tbody"), q = document.getElementById("q");
+function indRow(ind, codes) {
+  const nC = ind.c.length;
+  const where = nC > 1 ? `${nC}か国・地域` : nC === 1 ? cname(D.countries[ind.c[0]].code) : "米国";
+  return `<li><a href="${indLink(ind, codes)}"><span class="nm">${esc(ind.n)}</span>
+    <span class="meta">${esc(ind.t || "その他")} ・ ${esc(where)} ・ ${esc(span(ind))} ・ ${esc(ind.s)}</span></a></li>`;
+}
+
+// ---------- 画面 ----------
+function home() {
+  setTitle("");
+  const tiles = D.themes.map(t => {
+    const c = t.charts[0], s = c?.series[0];
+    const last = s?.data[s.data.length - 1];
+    return `<a class="tile" href="#/t/${t.key}">
+      <span class="tname">${esc(t.name)}</span><span class="lead">${esc(t.lead)}</span>
+      ${s ? `<span class="kpi"><b>${fmt(last[1])}</b> <small>${esc(s.label)}・${esc(fmtX(last[0]))}</small></span>${sparkline(s.data)}` : ""}
+      <span class="go">グラフを見る →</span></a>`;
+  }).join("");
+  const chips = ["日本 人口", "日本 出生率", "金価格", "長短金利差", "シラーPER", "設備投資", "世界 CO2", "将来 人口"]
+    .map(q => `<a class="chip" href="#/all?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join("");
+  const major = D.major.map(c => `<a class="chip country" href="#/c/${c}">${esc(cname(c))}</a>`).join("");
+  const cats = themeCounts().map(([t, n]) => `<a class="chip" href="#/all?t=${encodeURIComponent(t)}">${esc(t)} <small>${n}</small></a>`).join("");
+  view.innerHTML = `
+    <section class="quick"><h2 class="sr">よく見られる検索</h2><div class="chips">${chips}</div></section>
+    <section><h2>4つのテーマ</h2><div class="tiles">${tiles}</div></section>
+    <section><h2>国から探す</h2><div class="chips">${major}<a class="chip more" href="#/c">すべての国・地域 →</a></div></section>
+    <section><h2>分野から探す <small>${D.inds.length.toLocaleString()} 指標</small></h2><div class="chips">${cats}</div></section>`;
+}
+
+function themeCounts(items = D.inds) {
+  const m = new Map();
+  for (const i of items) m.set(i.t || "その他", (m.get(i.t || "その他") || 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]);
+}
+
+function themePage(key) {
+  const t = D.themes.find(x => x.key === key);
+  if (!t) return notFound();
+  setTitle(t.name);
+  const related = D.inds.filter(i => t.related.includes(i.t)).sort((a, b) => t.related.indexOf(a.t) - t.related.indexOf(b.t));
+  view.innerHTML = `
+    <nav class="crumb"><a href="#/">トップ</a> › ${esc(t.name)}</nav>
+    <h2 class="page-h">${esc(t.name)} <small>${esc(t.lead)}</small></h2>
+    <div class="grid">${t.charts.map((c, k) => `
+      <article class="card"><h3>${esc(c.title)}</h3>${c.desc ? `<p>${esc(c.desc)}</p>` : ""}
+        <div class="canvas"><canvas id="tc${k}"></canvas></div>
+        <p class="links">${c.series.filter(s => s.id).map(s => `<a href="#/d/${s.id}">${esc(s.label)} のデータを開く →</a>`).join(" ")}</p>
+      </article>`).join("")}</div>
+    <section><h2>関連データ <small>${related.length} 件</small></h2>
+      <input class="filter" id="rf" type="search" placeholder="この中から絞り込み">
+      <ul class="list" id="rl"></ul></section>`;
+  t.charts.forEach((c, k) => {
+    const kind = typeof c.series[0].data[0]?.[0] === "number" ? "year" : "date";
+    drawChart($(`#tc${k}`), c.series, kind, {recessions: true});
+  });
+  listWithFilter($("#rf"), $("#rl"), related);
+}
+
+function listWithFilter(input, ul, items, codes = [], first = 20) {
+  let limit = first;
   const render = () => {
-    const k = q.value.trim().toLowerCase();
-    const rows = d.indicators.filter(r => !k || Object.values(r).join(" ").toLowerCase().includes(k));
-    document.getElementById("count").textContent = `${rows.length.toLocaleString()} 件`;
-    tb.innerHTML = rows.slice(0, 1500).map(r =>
-      `<tr><td>${esc(r.theme)}</td><td>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name || r.indicator)}</a>` : esc(r.name || r.indicator)}</td>` +
-      `<td>${esc(r.source)}</td><td>${esc(String(r.first).slice(0, 4))}〜${esc(String(r.last).slice(0, 4))}</td><td>${Number(r.rows).toLocaleString()}</td></tr>`).join("");
+    const words = norm(input.value).split(/\s+/).filter(Boolean);
+    const rows = words.length ? items.map(i => [scoreInd(i, words), i]).filter(r => r[0] > 0).sort((a, b) => b[0] - a[0]).map(r => r[1]) : items;
+    ul.innerHTML = (rows.slice(0, limit).map(i => indRow(i, codes)).join("") || `<li class="empty">見つかりませんでした</li>`) +
+      (rows.length > limit ? `<li class="more"><button type="button">残り ${rows.length - limit} 件を表示</button></li>` : "");
   };
-  q.addEventListener("input", render); render();
+  ul.addEventListener("click", e => { if (e.target.closest(".more button")) { limit = Infinity; render(); } });
+  input.addEventListener("input", () => { limit = first; render(); }); render();
+}
+
+function allPage(params) {
+  const q = params.get("q") || "", t = params.get("t") || "";
+  setTitle(q ? `「${q}」の検索結果` : t || "すべてのデータ");
+  if (q && qInput.value !== q) qInput.value = q;
+  let res = q ? search(q, 1000) : {codes: [], words: [], items: D.inds, total: D.inds.length};
+  let items = t ? res.items.filter(i => (i.t || "その他") === t) : res.items;
+  const cats = themeCounts(res.items).map(([name, n]) =>
+    `<a class="chip ${name === t ? "on" : ""}" href="#/all?${new URLSearchParams({...(q && {q}), ...(name !== t && {t: name})})}">${esc(name)} <small>${n}</small></a>`).join("");
+  const countryHits = res.codes.map(c => `<a class="country-hit" href="#/c/${c}"><b>${esc(cname(c))}</b> のデータをまとめて見る →</a>`).join("");
+  view.innerHTML = `
+    <nav class="crumb"><a href="#/">トップ</a> › ${q ? "検索" : "すべてのデータ"}</nav>
+    <h2 class="page-h">${q ? `「${esc(q)}」 <small>${items.length.toLocaleString()} 件</small>` : `すべてのデータ <small>${items.length.toLocaleString()} 件</small>`}</h2>
+    ${countryHits}
+    <div class="chips cats">${cats}</div>
+    <ul class="list">${items.slice(0, 500).map(i => indRow(i, res.codes)).join("") ||
+      `<li class="empty">見つかりませんでした。言葉を短くするか、<a href="#/all">すべてのデータ</a>から分野で探してみてください。</li>`}</ul>
+    ${items.length > 500 ? `<p class="note">先頭500件を表示しています。言葉を足して絞り込んでください。</p>` : ""}`;
+}
+
+function countriesPage() {
+  setTitle("国から探す");
+  const list = [...D.countries].filter(c => c.code);
+  const nm = c => c.ja || c.en;
+  const countries = list.filter(c => c.kind === "country").sort((a, b) => nm(a).localeCompare(nm(b), "ja"));
+  const regions = list.filter(c => c.kind === "region").sort((a, b) => (b.ja ? 1 : 0) - (a.ja ? 1 : 0) || nm(a).localeCompare(nm(b), "ja"));
+  const chip = c => `<a class="chip country" data-k="${esc(norm(nm(c) + " " + c.en + " " + c.code + " " + (COUNTRY_ALIASES[c.code] || []).join(" ")))}" href="#/c/${esc(c.code)}">${esc(nm(c))}</a>`;
+  view.innerHTML = `
+    <nav class="crumb"><a href="#/">トップ</a> › 国から探す</nav>
+    <h2 class="page-h">国から探す</h2>
+    <input class="filter" id="cf" type="search" placeholder="国名で絞り込み（日本語・英語どちらでも）">
+    <h3>主要国</h3><div class="chips">${D.major.map(c => chip(countryByCode.get(c))).join("")}</div>
+    <h3>国・地域（${countries.length}）</h3><div class="chips cgrid">${countries.map(chip).join("")}</div>
+    <h3>地域・グループ（${regions.length}）</h3><div class="chips cgrid">${regions.map(chip).join("")}</div>`;
+  $("#cf").addEventListener("input", e => {
+    const k = norm(e.target.value);
+    view.querySelectorAll(".cgrid .chip").forEach(a => a.hidden = k && !a.dataset.k.includes(k));
+  });
+}
+
+async function countryPage(code) {
+  const c = countryByCode.get(code);
+  if (!c) return notFound();
+  setTitle(cname(code));
+  const k = D.countries.indexOf(c);
+  const order = ["人口", "経済", "将来シナリオ", "政治", "社会", "環境", "エネルギー", "エネルギー転換"];
+  const rank = i => { const r = order.indexOf(i.t); return r < 0 ? order.length : r; };
+  const avail = D.inds.filter(i => i.c.includes(k) || (!i.c.length && code === "USA")).sort((a, b) => rank(a) - rank(b));
+  const keys = D.country_key.map(id => byId.get(id)).filter(i => i && avail.includes(i));
+  view.innerHTML = `
+    <nav class="crumb"><a href="#/">トップ</a> › <a href="#/c">国から探す</a> › ${esc(cname(code))}</nav>
+    <h2 class="page-h">${esc(cname(code))} <small>${c.ja && c.en ? esc(c.en) + " ・ " : ""}${avail.length} 指標</small></h2>
+    ${keys.length ? `<div class="grid small">${keys.map((i, n) => `
+      <article class="card"><h3><a href="${indLink(i, [code])}">${esc(i.n)}</a></h3>
+        <p class="kpi" id="kk${n}"></p><div class="canvas"><canvas id="kc${n}"></canvas></div></article>`).join("")}</div>` : ""}
+    <section><h2>${esc(cname(code))}のすべてのデータ</h2>
+      <input class="filter" id="cf" type="search" placeholder="この国のデータから絞り込み（例: 人口, 債務）">
+      <ul class="list" id="cl"></ul></section>`;
+  listWithFilter($("#cf"), $("#cl"), avail, [code]);
+  const token = route.token;
+  keys.forEach(async (i, n) => {
+    const s = await loadSeries(i.id).catch(() => null);
+    if (token !== route.token || !s) return;
+    const data = s.d[code] || s.d[""] || [];
+    const last = data[data.length - 1];
+    if (last) $(`#kk${n}`).innerHTML = `<b>${fmt(last[1])}</b> <small>${esc(fmtX(last[0]))}</small>`;
+    drawChart($(`#kc${n}`), [{label: cname(code), data}], s.x);
+  });
+}
+
+async function indicatorPage(id, params) {
+  const ind = byId.get(id);
+  if (!ind) return notFound();
+  setTitle(ind.n);
+  view.innerHTML = `<p class="loading">読み込み中…</p>`;
+  const token = route.token;
+  let s;
+  try { s = await loadSeries(id); } catch { view.innerHTML = `<p class="empty">データを読み込めませんでした。</p>`; return; }
+  if (token !== route.token) return;
+  const avail = Object.keys(s.d);
+  const multi = avail.length > 1;
+  let sel = (params.get("c") || "").split(",").filter(c => avail.includes(c));
+  if (!sel.length) sel = multi ? ["JPN", "USA", "WLD", "CHN"].filter(c => avail.includes(c)).slice(0, 3) : [];
+  if (!sel.length) sel = [avail[0]];
+  let range = params.get("r") || "all";
+  const isSsp = ind.s === "ipcc_ssp" && /^SSP\d_/.test(ind.i);
+  let ssp = params.get("ssp") === "1" && isSsp;
+  const theme = D.themes.find(t => t.related.includes(ind.t));
+  const related = D.inds.filter(i => i !== ind && i.t === ind.t && (!sel[0] || hasCountry(i, sel[0]) || !multi)).slice(0, 12);
+
+  view.innerHTML = `
+    <nav class="crumb"><a href="#/">トップ</a> › ${theme ? `<a href="#/t/${theme.key}">${esc(theme.name)}</a>` : `<a href="#/all?t=${encodeURIComponent(ind.t)}">${esc(ind.t || "その他")}</a>`} › ${esc(ind.n)}</nav>
+    <h2 class="page-h">${esc(ind.n)}</h2>
+    <p class="sub">${ind.o ? `${esc(ind.o)} ・ ` : ""}分野: ${esc(ind.t || "その他")} ・ 期間: ${esc(span(ind))} ・ 出典: ${ind.u ? `<a href="${esc(ind.u)}" target="_blank" rel="noopener">${esc(ind.s)}</a>` : esc(ind.s)}</p>
+    ${multi ? `<div class="picker">
+      <div class="sel" id="sel"></div>
+      <div class="add"><input id="addc" type="search" autocomplete="off" placeholder="国・地域を追加（${avail.length}件から）" aria-label="国・地域を追加"><ul id="addl" class="dd" hidden></ul></div>
+      <div class="quickc" id="quickc"></div>
+    </div>` : ""}
+    <div class="toolbar">
+      <div class="seg" id="range">${[["all", "全期間"], ["50", "50年"], ["20", "20年"], ["10", "10年"]].map(([v, l]) => `<button data-r="${v}">${l}</button>`).join("")}</div>
+      ${isSsp ? `<label class="toggle"><input type="checkbox" id="ssp"> 5つのシナリオを並べる</label>` : ""}
+      <span class="grow"></span>
+      <button id="csv">CSVで保存</button><button id="copy">リンクをコピー</button>
+    </div>
+    <div class="card big"><div class="canvas"><canvas id="main"></canvas></div><p class="note" id="cnote"></p></div>
+    <table class="latest" id="latest"></table>
+    ${related.length ? `<section><h2>同じ分野のデータ</h2><ul class="list">${related.map(i => indRow(i, sel.length && multi ? [sel[0]] : [])).join("")}</ul></section>` : ""}`;
+
+  const sspSiblings = async () => {
+    const out = [];
+    for (let k = 1; k <= 5; k++) {
+      const sib = byId.get(ind.id.replace(/SSP\d_/, `SSP${k}_`));
+      if (!sib) continue;
+      const ss = await loadSeries(sib.id).catch(() => null);
+      if (ss?.d[sel[0]]) out.push({label: sib.n.split(" ")[0], data: ss.d[sel[0]]});
+    }
+    return out;
+  };
+
+  const sync = () => {
+    const p = new URLSearchParams();
+    if (multi) p.set("c", sel.join(","));
+    if (range !== "all") p.set("r", range);
+    if (ssp) p.set("ssp", "1");
+    const h = `#/d/${id}${p.toString() ? "?" + p.toString().replace(/%2C/g, ",") : ""}`;
+    if (location.hash !== h) history.replaceState(null, "", h);  // hashchange は起きないので画面は作り直さない
+  };
+
+  let lines = [];
+  const draw = async () => {
+    destroyCharts();
+    lines = ssp ? await sspSiblings() : sel.map(c => ({label: multi ? cname(c) : ind.n, data: s.d[c] || [], code: c}));
+    if (token !== route.token) return;
+    let from = null;
+    if (range !== "all") {
+      const lastX = Math.max(...lines.flatMap(l => l.data.length ? [s.x === "year" ? l.data[l.data.length - 1][0] : +l.data[l.data.length - 1][0].slice(0, 4)] : []));
+      from = lastX - +range;
+    }
+    const usOnly = sel.every(c => c === "" || c === "USA");
+    drawChart($("#main"), lines, s.x, {recessions: usOnly, from});
+    $("#cnote").textContent = usOnly && s.x === "date" ? "灰色の帯は米国の景気後退期（NBER）です。" : "";
+    $("#latest").innerHTML = `<thead><tr><th>${ssp ? "シナリオ" : multi ? "国・地域" : ""}</th><th>最新の値</th><th>時点</th><th>10年前</th></tr></thead><tbody>` +
+      lines.map((l, k) => {
+        const last = l.data[l.data.length - 1];
+        if (!last) return `<tr><td><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(l.label)}</td><td colspan="3">データなし</td></tr>`;
+        const target = s.x === "year" ? last[0] - 10 : `${+last[0].slice(0, 4) - 10}${last[0].slice(4)}`;
+        const prev = [...l.data].reverse().find(p => p[0] <= target);
+        return `<tr><td><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(l.label)}</td><td><b>${fmt(last[1])}</b></td><td>${esc(fmtX(last[0]))}</td><td>${prev ? fmt(prev[1]) : "–"}</td></tr>`;
+      }).join("") + "</tbody>";
+    view.querySelectorAll("#range button").forEach(b => b.classList.toggle("on", b.dataset.r === range));
+    if (multi) renderPicker();
+    sync();
+  };
+
+  const renderPicker = () => {
+    $("#sel").innerHTML = ssp
+      ? `<span class="pill">${esc(cname(sel[0]))}</span><small>シナリオ比較は1か国ずつ表示します</small>`
+      : sel.map((c, k) => `<span class="pill" style="--c:${COLORS[k % COLORS.length]}">${esc(cname(c))}${sel.length > 1 ? `<button data-x="${esc(c)}" aria-label="${esc(cname(c))}を外す">×</button>` : ""}</span>`).join("");
+    const quick = D.major.filter(c => avail.includes(c) && !sel.includes(c)).slice(0, 8);
+    $("#quickc").innerHTML = quick.length && sel.length < MAX_COUNTRIES && !ssp ? `<small>追加:</small> ` + quick.map(c => `<button class="chip" data-a="${c}">＋${esc(cname(c))}</button>`).join("") : "";
+  };
+
+  if (multi) {
+    $(".picker").addEventListener("click", e => {
+      const x = e.target.closest("[data-x]"), a = e.target.closest("[data-a]");
+      if (x) { sel = sel.filter(c => c !== x.dataset.x); draw(); }
+      if (a) addCountry(a.dataset.a);
+    });
+    const addc = $("#addc"), addl = $("#addl");
+    const addCountry = c => {
+      if (ssp) { sel = [c]; }
+      else if (!sel.includes(c)) { sel = [...sel, c].slice(-MAX_COUNTRIES); }
+      addc.value = ""; addl.hidden = true; draw();
+    };
+    const opts = avail.filter(Boolean).map(c => ({c, k: norm(cname(c) + " " + (countryByCode.get(c)?.en || "") + " " + c + " " + (COUNTRY_ALIASES[c] || []).join(" "))}));
+    let active = 0, shown = [];
+    const renderOpts = () => {
+      const k = norm(addc.value);
+      shown = opts.filter(o => !sel.includes(o.c) && (!k || o.k.includes(k)))
+        .sort((a, b) => (D.major.includes(b.c) - D.major.includes(a.c)) || (countryByCode.get(b.c)?.kind === "country") - (countryByCode.get(a.c)?.kind === "country")).slice(0, 12);
+      active = 0;
+      addl.innerHTML = shown.map((o, n) => `<li role="option" data-c="${esc(o.c)}" class="${n === active ? "on" : ""}">${esc(cname(o.c))}</li>`).join("") || `<li class="empty">見つかりません</li>`;
+      addl.hidden = false;
+    };
+    addc.addEventListener("input", renderOpts);
+    addc.addEventListener("focus", renderOpts);
+    addc.addEventListener("blur", () => setTimeout(() => addl.hidden = true, 150));
+    addc.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % (shown.length || 1);
+        addl.querySelectorAll("li").forEach((li, n) => li.classList.toggle("on", n === active));
+      } else if (e.key === "Enter" && shown[active]) { e.preventDefault(); addCountry(shown[active].c); }
+      else if (e.key === "Escape") addl.hidden = true;
+    });
+    addl.addEventListener("mousedown", e => { const li = e.target.closest("[data-c]"); if (li) { e.preventDefault(); addCountry(li.dataset.c); } });
+  }
+  $("#range").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) { range = b.dataset.r; draw(); } });
+  if (isSsp) { $("#ssp").checked = ssp; $("#ssp").addEventListener("change", e => { ssp = e.target.checked; if (ssp) sel = [sel[0]]; draw(); }); }
+  $("#csv").addEventListener("click", () => downloadCsv(ind, lines, s.x));
+  $("#copy").addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(location.href); e.target.textContent = "コピーしました"; }
+    catch { prompt("このリンクをコピーしてください", location.href); }
+    setTimeout(() => e.target.textContent = "リンクをコピー", 1800);
+  });
+  draw();
+}
+
+function downloadCsv(ind, lines, kind) {
+  const xs = [...new Set(lines.flatMap(l => l.data.map(p => p[0])))].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const maps = lines.map(l => new Map(l.data));
+  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v;
+  const rows = [[kind === "year" ? "年" : "日付", ...lines.map(l => q(l.label))].join(",")];
+  for (const x of xs) rows.push([x, ...maps.map(m => m.has(x) ? m.get(x) : "")].join(","));
+  rows.push("", q(`出典: ${ind.s}${ind.u ? " " + ind.u : ""}（静かな水の未来予測 データサイトより）`));
+  const blob = new Blob(["﻿" + rows.join("\n")], {type: "text/csv"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `${ind.id}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function aboutPage() {
+  setTitle("データについて");
+  const st = [];
+  for (const m of Object.values(D.manifests)) for (const [name, r] of Object.entries(m.sources || m)) {
+    if (typeof r === "object" && r) st.push(`<tr><td>${esc(name)}</td><td>${r.status === "ok" ? "✅ 取得" : "⚠️ 失敗"}</td><td>${r.rows ? Number(r.rows).toLocaleString() : ""}</td></tr>`);
+  }
+  view.innerHTML = `
+    <nav class="crumb"><a href="#/">トップ</a> › データについて</nav>
+    <h2 class="page-h">データのダウンロード・出典について</h2>
+    <p>このサイトのデータは、世界銀行・FRB・BIS・Our World in Data などの公開データを毎週自動で集めたものです。
+      各グラフのページから、表示中のデータをCSVで保存できます。</p>
+    <p>全データ（SQLite・CSV）は <a href="${esc(D.release_url || "https://github.com/akashin0730/future-data/releases")}">こちら</a>。
+      形式は縦持ち（source, indicator, country_code, country_name, date, value）です。</p>
+    <p class="note">各データの著作権は出典元にあります。利用時は出典を明記してください。株価（Yahoo）・予測市場・一部の第三者系列など、再配布が認められていないデータはこのサイトには載せていません。</p>
+    <h3>取得状況</h3>
+    <table class="status"><thead><tr><th>ソース</th><th>状態</th><th>件数</th></tr></thead><tbody>${st.join("")}</tbody></table>`;
+}
+
+function notFound() {
+  setTitle("見つかりません");
+  view.innerHTML = `<p class="empty">ページが見つかりませんでした。<a href="#/">トップへ戻る</a></p>`;
+}
+
+// ---------- ルーター ----------
+const route = {token: 0};
+function router() {
+  route.token++;
+  destroyCharts();
+  closeSuggest();
+  const h = location.hash.replace(/^#\/?/, "");
+  const [path, qs = ""] = h.split("?");
+  const parts = path.split("/").map(decodeURIComponent);
+  const params = new URLSearchParams(qs);
+  const isHome = !parts[0];
+  document.body.classList.toggle("home", isHome);
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", path.startsWith(a.dataset.nav) && !!path));
+  if (parts[0] !== "all") qInput.value = "";
+  if (isHome) home();
+  else if (parts[0] === "t") themePage(parts[1]);
+  else if (parts[0] === "d") indicatorPage(parts[1], params);
+  else if (parts[0] === "c" && parts[1]) countryPage(parts[1]);
+  else if (parts[0] === "c") countriesPage();
+  else if (parts[0] === "all") allPage(params);
+  else if (parts[0] === "about") aboutPage();
+  else notFound();
+  if (!isHome) window.scrollTo(0, 0);
+}
+
+// ---------- 上部の検索窓（候補をその場で出す） ----------
+let sugItems = [], sugActive = -1;
+function closeSuggest() { sug.hidden = true; qInput.setAttribute("aria-expanded", "false"); sugActive = -1; }
+function openSuggest() {
+  const q = qInput.value.trim();
+  if (!q || !D) return closeSuggest();
+  const res = search(q, 8);
+  sugItems = [];
+  for (const c of res.codes) if (!res.words.length) sugItems.push({href: `#/c/${c}`, html: `<span class="badge">国</span><b>${esc(cname(c))}</b> のデータを見る`});
+  for (const i of res.items.slice(0, 8 - sugItems.length)) {
+    sugItems.push({href: indLink(i, res.codes.filter(c => hasCountry(i, c))),
+      html: `<span class="nm">${esc(i.n)}</span><span class="meta">${res.codes.length ? esc(res.codes.map(cname).join("・")) + " ・ " : ""}${esc(i.t || "")} ・ ${esc(span(i))}</span>`});
+  }
+  sugItems.push({href: `#/all?q=${encodeURIComponent(q)}`, html: `<span class="all">「${esc(q)}」の結果をすべて見る（${res.total}件）</span>`});
+  sugActive = -1;
+  sug.innerHTML = sugItems.map((s, n) => `<li role="option" id="sg${n}"><a href="${esc(s.href)}" tabindex="-1">${s.html}</a></li>`).join("");
+  sug.hidden = false; qInput.setAttribute("aria-expanded", "true");
+}
+function moveSuggest(d) {
+  if (sug.hidden) return openSuggest();
+  sugActive = (sugActive + d + sugItems.length) % sugItems.length;
+  sug.querySelectorAll("li").forEach((li, n) => li.classList.toggle("on", n === sugActive));
+  qInput.setAttribute("aria-activedescendant", `sg${sugActive}`);
+}
+qInput.addEventListener("input", openSuggest);
+qInput.addEventListener("focus", openSuggest);
+qInput.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); moveSuggest(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); moveSuggest(-1); }
+  else if (e.key === "Escape") { closeSuggest(); qInput.blur(); }
+  else if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    const q = qInput.value.trim();
+    const target = sugActive >= 0 ? sugItems[sugActive].href : q ? `#/all?q=${encodeURIComponent(q)}` : null;
+    closeSuggest();
+    if (target) { location.hash = target; qInput.blur(); }
+  }
 });
+document.addEventListener("click", e => { if (!e.target.closest(".search")) closeSuggest(); });
+sug.addEventListener("mousedown", e => e.preventDefault());  // クリック前に入力欄のフォーカスが外れて候補が消えないように
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); qInput.focus(); qInput.select(); }
+});
+
+// ---------- 起動 ----------
+fetch("index.json").then(r => r.json()).then(d => {
+  D = d;
+  D.inds.forEach(i => byId.set(i.id, i));
+  countryByCode = new Map(D.countries.map(c => [c.code, c]));
+  buildCountryNames();
+  $("#updated").textContent = `最終更新: ${new Date(d.updated).toLocaleString("ja-JP", {dateStyle: "medium", timeStyle: "short"})}`;
+  window.addEventListener("hashchange", router);
+  router();
+}).catch(() => { view.innerHTML = `<p class="empty">データを読み込めませんでした。時間をおいて再読み込みしてください。</p>`; });
