@@ -1,4 +1,4 @@
-"""世界最大の金ETF「SPDR Gold Shares (GLD)」の保有量（トン、日次、2004年〜）＝投資マネーの金への流出入。
+"""世界最大の金ETF「SPDR Gold Shares (GLD)」の発行口数・純資産（日次、2004年〜。SPDR版CSVが取れればトン数も）＝投資マネーの金への流出入。
 
 URL: https://www.spdrgoldshares.com/assets/dynamic/GLD/GLD_US_archive_EN.csv
 ライセンス: World Gold Council/SSGAの公開データ。出典明記で引用（再配布はしない）。
@@ -45,13 +45,21 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     d = pd.read_csv(io.StringIO("\n".join(txt[hdr:])))
     d.columns = [x.strip() for x in d.columns]
     date = pd.to_datetime(d["Date"], errors="coerce", format="mixed")
-    want = {"tonnes": ("gld_tonnes", "GLD 金保有量(トン)"), "nav": ("gld_nav_usd", "GLD 純資産総額(USD)")}
-    frames, meta = [], []
+    # 列名 → (指標, 日本語)。SPDR版(トン)とSSGA版(純資産・口数・NAV)の両方に対応
+    want = [(("tonnes",), "gld_tonnes", "GLD 金保有量(トン)"),
+            (("total net asset",), "gld_total_net_assets_usd", "GLD 純資産総額(USD)"),
+            (("total", "nav"), "gld_total_net_assets_usd", "GLD 純資産総額(USD)"),
+            (("shares outstanding",), "gld_shares_outstanding", "GLD 発行口数（増減＝投資マネーの流出入）"),
+            (("nav",), "gld_nav_per_share", "GLD 1口あたりNAV(USD)")]
+    frames, meta, used = [], [], set()
     for col in d.columns:
         low = col.lower()
-        for k, (ind, ja) in want.items():
-            if k in low and "total" in low and ind not in [m["indicator"] for m in meta]:
+        for keys, ind, ja in want:
+            if all(k in low for k in keys) and ind not in used and col not in used:
                 v = pd.to_numeric(d[col].astype(str).str.replace(r"[,$\s]", "", regex=True), errors="coerce")
+                if v.notna().sum() == 0:
+                    continue
+                used.update({ind, col})
                 frames.append(pd.DataFrame({"indicator": ind, "date": date.dt.strftime("%Y-%m-%d"), "value": v}))
                 meta.append({"indicator": ind, "theme": "金・コモディティ", "name": ja + "(日次)"})
     if not frames:
