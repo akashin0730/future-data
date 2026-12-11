@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-10T01:59:05.649367+00:00",
+  "started_at": "2026-12-11T12:55:21.697010+00:00",
   "sources": {
     "worldbank": {
       "status": "ok",
@@ -15,7 +15,7 @@
     },
     "fred": {
       "status": "ok",
-      "rows": 58032
+      "rows": 58035
     },
     "owid": {
       "status": "ok",
@@ -26,10 +26,10 @@
       "rows": 309618
     },
     "estat": {
-      "status": "error",
-      "error": "ESTAT_APP_ID が未設定、または stats_data_ids が空のためスキップ"
+      "status": "ok",
+      "rows": 120561
     }
   },
-  "total_rows": 1590788,
-  "finished_at": "2026-12-10T01:59:43.709707+00:00"
+  "total_rows": 1711352,
+  "finished_at": "2026-12-11T13:00:38.615673+00:00"
 }
