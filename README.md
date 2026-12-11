@@ -44,7 +44,7 @@
 - IMF: `imf_weo.indicators` に追加（一覧: https://www.imf.org/external/datamapper/api/v1/indicators ）
 - FRED: シリーズIDを `fred.series` に追加
 - OWID: チャートURLの `/grapher/` の後ろを `owid_grapher.charts` に追加
-- e-Stat: https://www.e-stat.go.jp/api/ でアプリケーションIDを取得し、環境変数 `ESTAT_APP_ID` に設定、統計表IDを `estat.stats_data_ids` に追加
+- e-Stat: `ESTAT_APP_ID` を登録済みなら自動で取得。統計表を足すときは `collector/estat_probe.py`（GitHub では「estat-probe」ワークフロー）で統計表IDと分類項目を調べ、`estat.stats_data_ids` に追加。`filters` で項目名を指定して絞り込める。都道府県の地域コードは `JP-01`〜`JP-47`、全国は `JPN`
 
 ## 定期更新の目安
 
@@ -52,3 +52,7 @@ IMF WEO は4月・10月、国連WPP は2年ごと（偶数年7月）、V-Dem は
 月1回程度の再実行で十分です。
 
 データソースの詳細とライセンスは `DATA_CATALOG.md` を参照してください。
+
+## e-Stat のクレジット
+
+このサービスは、政府統計総合窓口(e-Stat)のAPI機能を使用していますが、サービスの内容は国によって保証されたものではありません。

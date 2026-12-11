@@ -45,6 +45,7 @@ jobs:
 
       - name: キーの登録確認（値は表示しない）
         run: |
+          if [ -n "$ESTAT_APP_ID" ]; then echo "ESTAT_APP_ID: 登録あり"; else echo "ESTAT_APP_ID: 未登録"; fi
           if [ -n "$FRED_API_KEY" ]; then echo "FRED_API_KEY: 登録あり"; else echo "FRED_API_KEY: 未登録"; fi
           if [ -n "$SEC_USER_AGENT" ]; then echo "SEC_USER_AGENT: 登録あり（@を含む: $(echo "$SEC_USER_AGENT" | grep -q @ && echo はい || echo いいえ)）"; else echo "SEC_USER_AGENT: 未登録"; fi
 
