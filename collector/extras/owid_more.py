@@ -19,10 +19,7 @@ CHARTS = {
     # AI
     "private-investment-in-artificial-intelligence": "AI・テック投資",
     "private-investment-in-artificial-intelligence-by-focus-area": "AI・テック投資",
-    "newly-funded-artificial-intelligence-companies": "AI・テック投資",
     "corporate-investment-in-artificial-intelligence-by-type": "AI・テック投資",
-    "artificial-intelligence-number-intelligent-systems": "AI・テック投資",
-    "annual-patent-applications-for-artificial-intelligence": "AI・テック投資",
     # 技術・産業
     "patent-applications-per-million": "技術・産業", "research-spending-gdp": "技術・産業",
     "researchers-in-rd-per-million-people": "技術・産業",
@@ -32,14 +29,13 @@ CHARTS = {
     # 社会・人の動き
     "urban-and-rural-population-2050": "社会", "share-of-population-urban": "社会",
     "happiness-cantril-ladder": "社会", "economic-inequality-gini-index": "社会",
-    "income-share-top-1-before-tax-wid": "社会", "share-of-wealth-held-by-the-top-1": "社会",
+    "income-share-top-1-before-tax-wid": "社会",
     "refugee-population-by-country-or-territory-of-origin": "社会",
     "refugee-population-by-country-or-territory-of-asylum": "社会",
     "mean-years-of-schooling-long-run": "社会", "share-of-the-population-with-completed-tertiary-education": "社会",
-    "projections-of-the-rate-of-tertiary-education": "社会",
     # 資源・環境
     "water-withdrawals-per-capita": "資源・環境", "freshwater-withdrawals-as-a-share-of-internal-resources": "資源・環境",
-    "cereal-yield": "資源・環境", "food-supply-kcal": "資源・環境", "share-of-population-undernourished": "資源・環境",
+    "cereal-yield": "資源・環境", "food-supply-kcal": "資源・環境",
     "military-expenditure-share-gdp": "安全保障", "nuclear-warhead-stockpiles": "安全保障",
 }
 URL = "https://ourworldindata.org/grapher/{}.csv"
