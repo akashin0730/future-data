@@ -3,35 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>未来予測データ</title>
+<title>静かな水の未来予測</title>
+<meta name="description" content="静かな水の未来予測：人口・経済・市場の公開データを毎週自動で集め、誰でも見られるように公開しています。">
+<meta property="og:title" content="静かな水の未来予測">
+<meta property="og:description" content="未来予測に使っているデータを、国や指標から探してグラフで見られます。">
 <link rel="stylesheet" href="style.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
 </head>
 <body>
-<header>
-  <h1>未来予測データ</h1>
-  <p>人口・経済・市場の公開データを毎週自動で集めています。<span id="updated"></span></p>
-  <nav id="themes"></nav>
+<header id="top">
+  <div class="bar">
+    <a class="brand" href="#/">静かな水の未来予測</a>
+    <nav id="nav">
+      <a href="#/t/recession" data-nav="t/recession">リセッション</a>
+      <a href="#/t/gold" data-nav="t/gold">金</a>
+      <a href="#/t/sp500" data-nav="t/sp500">S&amp;P500</a>
+      <a href="#/t/ai" data-nav="t/ai">AIバブル</a>
+      <a href="#/c" data-nav="c">国から探す</a>
+      <a href="#/all" data-nav="all">すべてのデータ</a>
+    </nav>
+  </div>
+  <div class="hero-text">
+    <h1>静かな水の未来予測</h1>
+    <p>動画で使っている人口・経済・市場のデータを、誰でもグラフで見られるようにしています。</p>
+  </div>
+  <div class="search" role="search">
+    <input id="q" type="search" autocomplete="off" spellcheck="false"
+           placeholder="国や指標で検索（例: 日本 出生率 / 金価格 / 失業率）"
+           aria-label="国や指標で検索" aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">
+    <kbd class="hint">/</kbd>
+    <ul id="suggest" role="listbox" hidden></ul>
+  </div>
 </header>
-<main>
-  <section id="charts"></section>
-  <section>
-    <h2>ダウンロード</h2>
-    <p>全データ（SQLite・CSV）は <a id="release" href="#">こちら</a>。形式は縦持ち（source, indicator, country_code, country_name, date, value）です。</p>
-    <p class="note">各データの著作権は出典元にあります。利用時は出典を明記してください。株価（Yahoo）・予測市場・一部の第三者系列など、再配布が認められていないデータはこのサイトには載せていません。</p>
-  </section>
-  <section>
-    <h2>取得状況</h2>
-    <table id="status"><thead><tr><th>ソース</th><th>状態</th><th>件数</th></tr></thead><tbody></tbody></table>
-  </section>
-  <section>
-    <h2>指標一覧 <small id="count"></small></h2>
-    <input id="q" type="search" placeholder="キーワードで絞り込み（例: 人口, GDP, 金利）">
-    <div class="scroll"><table id="inds"><thead><tr><th>テーマ</th><th>指標</th><th>ソース</th><th>期間</th><th>件数</th></tr></thead><tbody></tbody></table></div>
-  </section>
-</main>
-<footer>コード: <a href="https://github.com/akashin0730/future-data">GitHub</a><br><small>このサービスは、政府統計総合窓口(e-Stat)のAPI機能を使用していますが、サービスの内容は国によって保証されたものではありません。</small></footer>
+<main id="view" tabindex="-1"><p class="loading">読み込み中…</p></main>
+<footer>
+  <p><span id="updated"></span> ・ <a href="#/about">データのダウンロード・出典について</a> ・ <a href="https://github.com/akashin0730/future-data">GitHub</a></p>
+  <p class="note">各データの著作権は出典元にあります。利用時は出典を明記してください。</p>
+  <p class="note">このサービスは、政府統計総合窓口(e-Stat)のAPI機能を使用していますが、サービスの内容は国によって保証されたものではありません。</p>
+</footer>
 <script src="app.js"></script>
 </body>
 </html>
