@@ -154,7 +154,9 @@ def to_series(df: pd.DataFrame, start: int | None = None, kind: str | None = Non
         years = dates.astype(int)
         keep = years >= start if start else years == years
         return "year", [[int(y), round(float(v), 6)] for y, v in zip(years[keep], df["value"][keep])]
-    d = pd.to_datetime(dates.str[:10], format="%Y-%m-%d", errors="coerce")
+    # e-Stat の月次は YYYY-MM、年だけの行が混ざることもあるので YYYY-MM-DD にそろえる
+    dates = dates.str[:10].map(lambda x: x if len(x) == 10 else x + "-01" if len(x) == 7 else x + "-01-01" if len(x) == 4 else x)
+    d = pd.to_datetime(dates, format="%Y-%m-%d", errors="coerce")
     df = pd.DataFrame({"date": d, "value": df["value"].values}).dropna().sort_values("date")
     if start:
         df = df[df["date"].dt.year >= start]
@@ -211,6 +213,8 @@ def country_table(con) -> tuple[list, dict]:
             continue
         if disp == "WLD":
             out[disp] = {"code": "WLD", "ja": "世界", "en": "World", "kind": "region"}
+        elif disp.startswith("JP-"):  # e-Stat の都道府県・地域（名前は日本語）
+            out[disp] = {"code": disp, "ja": en or disp, "en": "", "kind": "pref"}
         elif disp in ja:
             out[disp] = {"code": disp, "ja": SHORT_JA.get(disp, ja[disp]), "en": en or "", "kind": "country"}
         else:

@@ -290,6 +290,7 @@ function countriesPage() {
   const list = [...D.countries].filter(c => c.code);
   const nm = c => c.ja || c.en;
   const countries = list.filter(c => c.kind === "country").sort((a, b) => nm(a).localeCompare(nm(b), "ja"));
+  const prefs = list.filter(c => c.kind === "pref").sort((a, b) => a.code < b.code ? -1 : 1);
   const regions = list.filter(c => c.kind === "region").sort((a, b) => (b.ja ? 1 : 0) - (a.ja ? 1 : 0) || nm(a).localeCompare(nm(b), "ja"));
   const chip = c => `<a class="chip country" data-k="${esc(norm(nm(c) + " " + c.en + " " + c.code + " " + (COUNTRY_ALIASES[c.code] || []).join(" ")))}" href="#/c/${esc(c.code)}">${esc(nm(c))}</a>`;
   view.innerHTML = `
@@ -298,6 +299,7 @@ function countriesPage() {
     <input class="filter" id="cf" type="search" placeholder="国名で絞り込み（日本語・英語どちらでも）">
     <h3>主要国</h3><div class="chips">${D.major.map(c => chip(countryByCode.get(c))).join("")}</div>
     <h3>国・地域（${countries.length}）</h3><div class="chips cgrid">${countries.map(chip).join("")}</div>
+    ${prefs.length ? `<h3>日本の都道府県（${prefs.length}）</h3><div class="chips cgrid">${prefs.map(chip).join("")}</div>` : ""}
     <h3>地域・グループ（${regions.length}）</h3><div class="chips cgrid">${regions.map(chip).join("")}</div>`;
   $("#cf").addEventListener("input", e => {
     const k = norm(e.target.value);
