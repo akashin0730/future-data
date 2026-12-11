@@ -121,39 +121,39 @@
     "indicators": {
       "NGDP_RPCH": {
         "theme": "経済",
-        "name": "実質GDP成長率(%) ※予測含む"
+        "name": "実質GDP成長率(%)（予測含む）"
       },
       "NGDPD": {
         "theme": "経済",
-        "name": "名目GDP(10億USD) ※予測含む"
+        "name": "名目GDP(10億USD)（予測含む）"
       },
       "PPPGDP": {
         "theme": "経済",
-        "name": "GDP(PPP, 10億国際ドル) ※予測含む"
+        "name": "GDP(PPP, 10億国際ドル)（予測含む）"
       },
       "NGDPDPC": {
         "theme": "経済",
-        "name": "1人当たり名目GDP(USD) ※予測含む"
+        "name": "1人当たり名目GDP(USD)（予測含む）"
       },
       "PCPIPCH": {
         "theme": "経済",
-        "name": "インフレ率(%) ※予測含む"
+        "name": "インフレ率(%)（予測含む）"
       },
       "LUR": {
         "theme": "経済",
-        "name": "失業率(%) ※予測含む"
+        "name": "失業率(%)（予測含む）"
       },
       "GGXWDG_NGDP": {
         "theme": "経済",
-        "name": "政府総債務(GDP比%) ※予測含む"
+        "name": "政府総債務(GDP比%)（予測含む）"
       },
       "BCA_NGDPD": {
         "theme": "経済",
-        "name": "経常収支(GDP比%) ※予測含む"
+        "name": "経常収支(GDP比%)（予測含む）"
       },
       "LP": {
         "theme": "人口",
-        "name": "人口(百万人) ※予測含む"
+        "name": "人口(百万人)（予測含む）"
       }
     },
     "sdmx_urls": [

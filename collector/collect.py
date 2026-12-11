@@ -185,7 +185,7 @@ def fetch_wpp(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
         df["country_code"] = df["country_code"].fillna(df["country_name"])
         for c in cols:
             meta.append({"source": "un_wpp", "indicator": c, "theme": "人口",
-                         "name": f"{cfg['columns'][c]} ※2100年までの推計(中位)", "edition": f"WPP{ed}",
+                         "name": f"{cfg['columns'][c]}（2100年までの推計・中位）", "edition": f"WPP{ed}",
                          "url": "https://population.un.org/wpp/"})
         print(f"  un_wpp WPP{ed}: {len(df)} 件")
         df["source"] = "un_wpp"
