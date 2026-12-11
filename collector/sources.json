@@ -125,11 +125,13 @@
       },
       "NGDPD": {
         "theme": "経済",
-        "name": "名目GDP(10億USD)（予測含む）"
+        "name": "名目GDP(10億USD)（予測含む）",
+        "sdmx_divisor": 1000000000
       },
       "PPPGDP": {
         "theme": "経済",
-        "name": "GDP(PPP, 10億国際ドル)（予測含む）"
+        "name": "GDP(PPP, 10億国際ドル)（予測含む）",
+        "sdmx_divisor": 1000000000
       },
       "NGDPDPC": {
         "theme": "経済",
@@ -153,7 +155,8 @@
       },
       "LP": {
         "theme": "人口",
-        "name": "人口(百万人)（予測含む）"
+        "name": "人口(百万人)（予測含む）",
+        "sdmx_divisor": 1000000
       }
     },
     "sdmx_urls": [
