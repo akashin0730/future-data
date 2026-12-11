@@ -1,0 +1,36 @@
+name: estat-probe
+
+# e-Stat の統計表ID・分類項目を調べるための手動実行ワークフロー（データは保存しない）
+on:
+  workflow_dispatch:
+    inputs:
+      args:
+        description: "estat_probe.py に渡す引数"
+        required: true
+        default: "--ids 0000010101"
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ESTAT_APP_ID: ${{ secrets.ESTAT_APP_ID }}
+      PYTHONIOENCODING: utf-8
+      PROBE_ARGS: ${{ inputs.args }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: キーの登録確認（値は表示しない）
+        run: if [ -n "$ESTAT_APP_ID" ]; then echo "ESTAT_APP_ID: 登録あり（${#ESTAT_APP_ID}文字）"; else echo "ESTAT_APP_ID: 未登録"; exit 1; fi
+      - name: 調べる
+        run: |
+          set -f
+          eval "set -- $PROBE_ARGS"
+          python collector/estat_probe.py "$@" | tee probe.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: probe.txt
