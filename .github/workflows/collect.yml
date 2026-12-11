@@ -81,6 +81,12 @@ jobs:
           zip -qr ../tidy.zip tidy
           ls -la
 
+      - name: 試し実行の中身を確認（ログに出すだけ。公開しない）
+        if: ${{ inputs.only || inputs.extras_only }}
+        run: |
+          python .github/scripts/trial_check.py
+          python collector/build_site.py --out /tmp/site_trial
+
       - name: Release「data-latest」を更新（公開）
         if: ${{ !inputs.only && !inputs.extras_only }}  # 一部だけの試し実行では公開データを上書きしない
         env:

@@ -38,7 +38,11 @@ def main() -> int:
             cur.execute("delete from indicators where name like '%※%'")
             con.commit()
             con.execute("vacuum")
-        print(f"sqlite: 制限ソース{len(RESTRICTED_SOURCES)}件と ※指標{len(marked)}件を削除")
+        by = {}
+        for src, _ in marked:
+            by[src] = by.get(src, 0) + 1
+        # ※は「第三者著作権のため引用のみ」の印。注記（予測含む等）に※を使うと公開データから消えるので内訳を出す
+        print(f"sqlite: 制限ソース{len(RESTRICTED_SOURCES)}件と ※指標{len(marked)}件を削除 {by}")
 
     for s in RESTRICTED_SOURCES:
         (out / "tidy" / f"{s}.csv").unlink(missing_ok=True)

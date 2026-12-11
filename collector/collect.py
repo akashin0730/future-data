@@ -154,9 +154,15 @@ def fetch_imf(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
             df, content = _imf_sdmx(code, cfg.get("sdmx_urls", []))
             via = "sdmx"
         save_raw(out, "imf", f"{code}.{'json' if via == 'datamapper' else 'csv'}", content)
+        div = info.get("sdmx_divisor")
+        if via == "sdmx" and div:
+            # SDMX はそのままの単位（例: 4.2兆ドル）で返す。DataMapper と名前の単位（10億USD・百万人）にそろえる
+            v = pd.to_numeric(df["value"], errors="coerce")
+            if v.abs().median() > div / 1000:
+                df["value"] = v / div
         df["indicator"] = code
         frames.append(df)
-        meta.append({"source": "imf", "indicator": code, **info,
+        meta.append({"source": "imf", "indicator": code, **{k: v for k, v in info.items() if k != "sdmx_divisor"},
                      "url": f"https://www.imf.org/external/datamapper/{code}"})
         print(f"  imf {code} ({via}): {len(df)} 件")
     df = pd.concat(frames, ignore_index=True)
@@ -185,7 +191,7 @@ def fetch_wpp(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
         df["country_code"] = df["country_code"].fillna(df["country_name"])
         for c in cols:
             meta.append({"source": "un_wpp", "indicator": c, "theme": "人口",
-                         "name": f"{cfg['columns'][c]} ※2100年までの推計(中位)", "edition": f"WPP{ed}",
+                         "name": f"{cfg['columns'][c]}（2100年までの推計・中位）", "edition": f"WPP{ed}",
                          "url": "https://population.un.org/wpp/"})
         print(f"  un_wpp WPP{ed}: {len(df)} 件")
         df["source"] = "un_wpp"
