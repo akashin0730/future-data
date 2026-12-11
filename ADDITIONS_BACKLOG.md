@@ -1,12 +1,12 @@
 # データソース追加バックログ（毎日1〜2件ずつ）
 
-PC接続時の最優先テスト: T2 fred_themes → T4 nyfed_recession → T4b fed_ebp（リセッションのプロビット推計で1960年から使う）。
+（済）優先テスト: T2 fred_themes → T4 nyfed_recession → T4b fed_ebp（リセッションのプロビット推計で1960年から使う）。
 
 2026-12-09 方針変更: まず4テーマ（次のリセッション、金価格、S&P500、AIバブル）に必要なデータを急ぎで揃える。
 それ以外（下の一般リスト）は急がない。毎日の自動作業は「テーマ優先」の未完了を先に、その後一般リストを上から1〜2件選び、
 `collector/extras/<name>.py` を作り、PCで試験取得し、DATA_CATALOG.md に追記して、状態を更新します。
 
-状態: ⬜ 未着手 / 🔧 作成済み・PC未テスト / ✅ PCで取得成功 / ⚠️ 手動作業が必要 / ❌ 見送り（理由を書く）
+状態: ⬜ 未着手 / 🔧 作成済み・未テスト / ✅ 取得成功（GitHub Actions） / ⚠️ 手動作業が必要 / ❌ 見送り（理由を書く）
 
 ライセンス確認の基準: YouTube収益化＝商用利用。CC BY / 出典明記で可 → 採用。
 非商用(NC)・再配布禁止・規約で自動取得禁止 → 見送り、または「数値を引用して動画で言及」に留める旨をカタログに書く。
@@ -15,43 +15,43 @@ PC接続時の最優先テスト: T2 fred_themes → T4 nyfed_recession → T4b 
 
 | # | name | テーマ | 内容 | ソース | 状態 | メモ |
 |---|---|---|---|---|---|---|
-| T1 | market_history | S&P500・金 | S&P500株価・EPS・配当・CAPE(1871〜)、金価格月次(1833〜) | Shiller / datahub.io（GitHub） | 🔧 | クラウドで取得テスト済み（1.7万行・9指標）。PC未テスト |
-| T2 | fred_themes | 全テーマ | 金利差・サーム・景気後退確率・失業保険・実質金利・ドル指数・バフェット指標・マージン・情報機器投資・半導体生産など35系列 | FRED | 🔧 | PC未テスト（クラウドからFRED不可） |
-| T3 | sec_ai_capex | AIバブル | MSFT/GOOGL/AMZN/META/ORCL/NVDA/AVGO/AMD/AAPL の四半期capex・売上・純利益 | SEC EDGAR | 🔧 | PC未テスト。User-Agentに連絡先が要る可能性（SEC_USER_AGENT） |
-| T4 | nyfed_recession | リセッション | NY連銀 12ヶ月後の景気後退確率 | NY連銀 Prob_Rec.xlsx | 🔧 | PC未テスト。要openpyxl |
-| T4b | fed_ebp | リセッション | 超過社債プレミアム(EBP)・GZスプレッド・EBPモデルの景気後退確率（月次1973〜） | FRB ebp_csv.csv | 🔧 | リセッションのスレッドからの依頼。PC未テスト |
-| T5 | spf_forecasts | リセッション・S&P | 専門家予測調査（景気後退確率=Anxious Index、GDP・インフレ・金利予測） | フィラデルフィア連銀 SPF | 🔧 | 公開・出典明記 |
-| T6 | fed_sep | リセッション・金 | FOMC経済見通し（ドットチャート、成長・失業・金利の中央値） | FRB SEP（FRED経由） | 🔧 | fred_themes に統合 |
+| T1 | market_history | S&P500・金 | S&P500株価・EPS・配当・CAPE(1871〜)、金価格月次(1833〜) | Shiller / datahub.io（GitHub） | ✅ | クラウドで取得テスト済み（1.7万行・9指標）。PC未テスト |
+| T2 | fred_themes | 全テーマ | 金利差・サーム・景気後退確率・失業保険・実質金利・ドル指数・バフェット指標・マージン・情報機器投資・半導体生産など35系列 | FRED | ✅ | PC未テスト（クラウドからFRED不可） |
+| T3 | sec_ai_capex | AIバブル | MSFT/GOOGL/AMZN/META/ORCL/NVDA/AVGO/AMD/AAPL の四半期capex・売上・純利益 | SEC EDGAR | ✅ | PC未テスト。User-Agentに連絡先が要る可能性（SEC_USER_AGENT） |
+| T4 | nyfed_recession | リセッション | NY連銀 12ヶ月後の景気後退確率 | NY連銀 Prob_Rec.xlsx | ✅ | PC未テスト。要openpyxl |
+| T4b | fed_ebp | リセッション | 超過社債プレミアム(EBP)・GZスプレッド・EBPモデルの景気後退確率（月次1973〜） | FRB ebp_csv.csv | ✅ | リセッションのスレッドからの依頼。PC未テスト |
+| T5 | spf_forecasts | リセッション・S&P | 専門家予測調査（景気後退確率=Anxious Index、GDP・インフレ・金利予測） | フィラデルフィア連銀 SPF | ✅ | 公開・出典明記 |
+| T6 | fed_sep | リセッション・金 | FOMC経済見通し（ドットチャート、成長・失業・金利の中央値） | FRB SEP（FRED経由） | ✅ | fred_themes に統合 |
 | T7 | cbo_projections | 金・マクロ | 米10年財政・経済見通し（債務・金利） | CBO | ⬜ | パブリックドメイン |
 | T8 | gold_demand | 金 | 中央銀行の金保有量（国別）、金ETF保有量 | IMF IFS / WGC / SPDR GLD | ⬜ | WGCは規約要確認。IMFは国別の金準備で代替 |
-| T9 | finra_margin | S&P500 | 信用取引残高（月次） | FINRA | 🔧 | ページからxlsxリンクを探す |
-| T10 | ai_funding | AIバブル | AI向け民間投資・新規AI企業数・AI特許 | Stanford AI Index（OWID経由） | 🔧 | owid_more に統合 |
-| T11 | commodities | 金 | 月次コモディティ価格（全品目、1960〜） | World Bank Pink Sheet | 🔧 | CC BY 4.0 |
-| T12 | ai_sp500_weight | AIバブル | AI銘柄・マグ7・AI半導体のS&P500比率、各社時価総額（月次2010〜、近似） | Yahoo株価×SEC株式数 | 🔧 | 生存者バイアスあり。株価は引用のみ |
-| T13 | market_prices | 全テーマ | 世界の株価指数・金銀原油ほか先物・ETF・為替・金利・BTC 約60系列（日次、全期間） | Yahoo Finance | 🔧 | 引用のみ・再配布不可 |
-| T14 | stock_prices | S&P・AI | S&P500全銘柄＋日本主要株・海外AI株の調整後終値（日次、全期間） | Yahoo Finance | 🔧 | 数百万行 |
-| T15 | bis_credit | 信用・バブル | 国別 与信GDP比ギャップ・与信残高・債務返済比率・住宅価格 | BIS | 🔧 | 出典明記で再利用可 |
-| T16 | sec_ai_capex拡張 | AIバブル | 20社に拡大、営業CF・capex÷営業CF・未開始リース・長期債務・減価償却・R&D | SEC | 🔧 | |
-| T17 | fred_themes拡張 | 全テーマ | 信用・バブル、FOMC見通し、期待インフレ、電力など計79系列 | FRED | 🔧 | |
+| T9 | finra_margin | S&P500 | 信用取引残高（月次） | FINRA | ✅ | ページからxlsxリンクを探す |
+| T10 | ai_funding | AIバブル | AI向け民間投資・新規AI企業数・AI特許 | Stanford AI Index（OWID経由） | ✅ | owid_more に統合 |
+| T11 | commodities | 金 | 月次コモディティ価格（全品目、1960〜） | World Bank Pink Sheet | ✅ | CC BY 4.0 |
+| T12 | ai_sp500_weight | AIバブル | AI銘柄・マグ7・AI半導体のS&P500比率、各社時価総額（月次2010〜、近似） | Yahoo株価×SEC株式数 | ✅ | 生存者バイアスあり。株価は引用のみ |
+| T13 | market_prices | 全テーマ | 世界の株価指数・金銀原油ほか先物・ETF・為替・金利・BTC 約60系列（日次、全期間） | Yahoo Finance | ✅ | 引用のみ・再配布不可 |
+| T14 | stock_prices | S&P・AI | S&P500全銘柄＋日本主要株・海外AI株の調整後終値（日次、全期間） | Yahoo Finance | ✅ | 数百万行 |
+| T15 | bis_credit | 信用・バブル | 国別 与信GDP比ギャップ・与信残高・債務返済比率・住宅価格 | BIS | ✅ | 出典明記で再利用可 |
+| T16 | sec_ai_capex拡張 | AIバブル | 20社に拡大、営業CF・capex÷営業CF・未開始リース・長期債務・減価償却・R&D | SEC | ✅ | |
+| T17 | fred_themes拡張 | 全テーマ | 信用・バブル、FOMC見通し、期待インフレ、電力など計79系列 | FRED | ✅ | |
 
 ## 一般リスト（急がない）
 
 | # | name | 内容 | 候補ソース | 状態 | メモ |
 |---|---|---|---|---|---|
-| 1 | ipcc_ssp | SSP1〜5の国別 人口・GDP（2100年まで） | Wittgenstein Centre v3（GitHubミラー） | 🔧 | クラウドで取得テスト済み（23.7万行・35指標）。PC未テスト。要 pip install pyreadr。GDPシナリオはIIASA登録が必要で未対応 |
-| 2 | prediction_markets | 選挙・地政学・経済の予測市場確率 | Polymarket Gamma API | 🔧 | 模擬データでテスト済み、PC未テスト。再配布許諾なし→引用のみ。毎日回すほど推移が溜まる。Manifold/Kalshiは後で検討 |
-| 3 | un_urbanization | 都市化率予測（2050年まで） | 国連 World Urbanization Prospects | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
-| 4 | unhcr_refugees | 難民・避難民（出身国・受入国） | UNHCR Refugee Data Finder API | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
-| 5 | wid_inequality | 上位1%・10%所得/資産シェア | World Inequality Database | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
+| 1 | ipcc_ssp | SSP1〜5の国別 人口・GDP（2100年まで） | Wittgenstein Centre v3（GitHubミラー） | ✅ | クラウドで取得テスト済み（23.7万行・35指標）。PC未テスト。要 pip install pyreadr。GDPシナリオはIIASA登録が必要で未対応 |
+| 2 | prediction_markets | 選挙・地政学・経済の予測市場確率 | Polymarket Gamma API | ✅ | 模擬データでテスト済み、PC未テスト。再配布許諾なし→引用のみ。毎日回すほど推移が溜まる。Manifold/Kalshiは後で検討 |
+| 3 | un_urbanization | 都市化率予測（2050年まで） | 国連 World Urbanization Prospects | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
+| 4 | unhcr_refugees | 難民・避難民（出身国・受入国） | UNHCR Refugee Data Finder API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
+| 5 | wid_inequality | 上位1%・10%所得/資産シェア | World Inequality Database | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 6 | fao_food | 食料生産・食料価格指数 | FAOSTAT / FAO Food Price Index | ⬜ | |
-| 7 | world_happiness | 幸福度スコア | World Happiness Report | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
-| 8 | wipo_patents | 特許出願数 | WIPO IP Statistics | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
-| 9 | unesco_uis | R&D支出・研究者数・就学率 | UNESCO UIS API | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
+| 7 | world_happiness | 幸福度スコア | World Happiness Report | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
+| 8 | wipo_patents | 特許出願数 | WIPO IP Statistics | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
+| 9 | unesco_uis | R&D支出・研究者数・就学率 | UNESCO UIS API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 10 | barro_lee_education | 教育年数（将来予測付き） | Barro-Lee / Wittgenstein Centre | ⬜ | |
 | 11 | wri_aqueduct | 国別水ストレス（2030/2050/2080シナリオ） | WRI Aqueduct 4.0 | ⬜ | CC BY 4.0 |
-| 12 | energy_transition | 再エネ容量・EV販売 | IRENA / IEA Global EV Outlook | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
-| 13 | ai_tech | AI投資・論文数 | Stanford AI Index / OECD.AI | 🔧 | owid_more でまとめて対応（OWID/世銀経由） |
-| 14 | commodities | 商品価格（月次） | World Bank Pink Sheet | 🔧 | commodities でまとめて対応（OWID/世銀経由） |
+| 12 | energy_transition | 再エネ容量・EV販売 | IRENA / IEA Global EV Outlook | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
+| 13 | ai_tech | AI投資・論文数 | Stanford AI Index / OECD.AI | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
+| 14 | commodities | 商品価格（月次） | World Bank Pink Sheet | ✅ | commodities でまとめて対応（OWID/世銀経由） |
 | 15 | google_trends | 検索関心度 | Google Trends | ⬜ | 公式APIなし。テーマ単位の手動取得も検討 |
 | 16 | jp_births_monthly | 出生数の月次速報 | 厚労省 人口動態統計速報 / e-Stat | ⬜ | e-StatはESTAT_APP_ID待ち |
 | 17 | jp_land_price | 地価公示 | 国交省 不動産情報ライブラリAPI | ⬜ | APIキー要 |
@@ -64,3 +64,4 @@ PC接続時の最優先テスト: T2 fred_themes → T4 nyfed_recession → T4b 
 - 2026-12-09（夕）: ユーザーの方針変更を受けてテーマ優先リストを作成。T1〜T4を作成（T1はクラウドでテスト済み）。
 - 2026-12-09: fed_ebp を作成（リセッションのスレッドの依頼）。PC未テスト。
 - 2026-12-10（深夜）: ユーザー「取れるだけ取って」「金・銀・原油・株価を取れるだけ」を受けて一気に追加: ai_sp500_weight, market_prices, stock_prices, commodities, bis_credit, spf_forecasts, finra_margin, owid_more。sec_ai_capex・fred_themes・market_history(原油日次)を拡張。PCは依然オフラインで未テスト。
+- 2026-12-11: 取得は GitHub Actions（future-data-private の collect-full）で動くようになり、全モジュールの取得を確認。gold_etf はSPDRのCSVがPDFになったためSSGAのNAV履歴に切替（純資産・発行口数・NAV、1.7万行）。OWIDの404チャート6件とFRED無効系列1件を除外。ai_sp500_weightはSTZのみ失敗（499/500社）。
