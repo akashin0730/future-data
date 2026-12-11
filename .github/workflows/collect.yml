@@ -81,15 +81,11 @@ jobs:
           zip -qr ../tidy.zip tidy
           ls -la
 
-      - name: 試し実行の結果を確認用に残す（3日で消える）
+      - name: 試し実行の中身を確認（ログに出すだけ。公開しない）
         if: ${{ inputs.only || inputs.extras_only }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: trial-data
-          path: |
-            data/future_data.sqlite.gz
-            data/manifest*.json
-          retention-days: 3
+        run: |
+          python .github/scripts/trial_check.py
+          python collector/build_site.py --out /tmp/site_trial
 
       - name: Release「data-latest」を更新（公開）
         if: ${{ !inputs.only && !inputs.extras_only }}  # 一部だけの試し実行では公開データを上書きしない
