@@ -28,6 +28,7 @@ import gzip
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -264,28 +265,148 @@ def fetch_github_csv(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------- e-Stat
+ESTAT_API = "https://api.e-stat.go.jp/rest/3.0/app/json/"
+
+
+def _aslist(x):
+    return x if isinstance(x, list) else [x] if x else []
+
+
+def _estat_label(name: str) -> str:
+    """「A1101_総人口」「0001 総合」のような先頭のコードを取り除く"""
+    return re.sub(r"^[A-Za-z0-9]+[_ 　]+", "", str(name)).strip()
+
+
+def _estat_date(code: str, name: str) -> str:
+    m = re.search(r"(\d{4})年(?:度)?(?:(\d{1,2})月)?", str(name))
+    if m:
+        # 「2024年10月1日現在」は年次の基準日なので年だけにする
+        if m.group(2) and "現在" not in name:
+            return f"{m.group(1)}-{int(m.group(2)):02d}"
+        return m.group(1)
+    return str(code)[:4]
+
+
+def _estat_area(code: str | None, name: str | None) -> tuple[str, str]:
+    if not code or name in (None, "全国"):
+        return "JPN", "Japan"
+    if re.fullmatch(r"(0[1-9]|[1-3]\d|4[0-7])000", code):
+        return f"JP-{code[:2]}", name  # 都道府県（ISO 3166-2:JP）
+    return f"JP-area-{code}", name
+
+
+def _estat_table(app_id: str, sid: str, info: dict, out: Path, meta: list) -> pd.DataFrame:
+    def call(api: str, **params) -> dict:
+        r = get(ESTAT_API + api, {"appId": app_id, **params}, timeout=300)
+        return r.json(), r.content
+
+    js, _ = call("getMetaInfo", statsDataId=sid)
+    res = js["GET_META_INFO"]["RESULT"]
+    if str(res.get("STATUS")) != "0":
+        raise RuntimeError(f"{sid}: {res.get('ERROR_MSG')}")
+    minf = js["GET_META_INFO"]["METADATA_INF"]
+    tinf = minf["TABLE_INF"]
+    title = tinf.get("TITLE")
+    title = title.get("$") if isinstance(title, dict) else title
+    classes = {c["@id"]: {"name": c.get("@name", ""),
+                          "items": {i["@code"]: i for i in _aslist(c.get("CLASS"))}}
+               for c in _aslist(minf["CLASS_INF"]["CLASS_OBJ"])}
+
+    # 絞り込み: 項目名（先頭コードを除いたもの）の完全一致 exact / 部分一致 contains / コード直接指定 codes
+    params = {}
+    for dim, f in (info.get("filters") or {}).items():
+        if dim not in classes:
+            raise RuntimeError(f"{sid}: 分類 {dim} がありません（あるのは {list(classes)}）")
+        items = classes[dim]["items"]
+        picked = [c for c in f.get("codes", []) if c in items]
+        for c, it in items.items():
+            label = _estat_label(it.get("@name", ""))
+            if label in f.get("exact", []) or any(k in label for k in f.get("contains", [])):
+                picked.append(c)
+        picked = list(dict.fromkeys(picked))
+        missing = [x for x in f.get("exact", []) if x not in {_estat_label(items[c].get("@name", "")) for c in picked}]
+        if missing:
+            print(f"    ! {sid} {dim}: 見つからない項目 {missing}")
+        if not picked:
+            raise RuntimeError(f"{sid}: {dim} の絞り込みに一致する項目がありません")
+        params["cd" + dim[0].upper() + dim[1:]] = ",".join(picked)
+
+    values, start, pages = [], 1, 0
+    while True:
+        js, content = call("getStatsData", statsDataId=sid, metaGetFlg="N", cntGetFlg="N",
+                           limit=100000, startPosition=start, **params)
+        body = js["GET_STATS_DATA"]
+        if str(body["RESULT"].get("STATUS")) not in ("0", "1"):
+            raise RuntimeError(f"{sid}: {body['RESULT'].get('ERROR_MSG')}")
+        sd = body.get("STATISTICAL_DATA", {})
+        values.extend(_aslist(sd.get("DATA_INF", {}).get("VALUE")))
+        save_raw(out, "estat", f"{sid}_{pages}.json", content.replace(app_id.encode(), b"***"))
+        nxt = sd.get("RESULT_INF", {}).get("NEXT_KEY")
+        pages += 1
+        if not nxt or pages >= int(info.get("max_pages", 20)):
+            break
+        start = int(nxt)
+    if not values:
+        raise RuntimeError(f"{sid}: データが0件でした")
+
+    raw = pd.DataFrame(values)
+    dims = [d for d in classes if d not in ("area", "time") and "@" + d in raw.columns]
+    # 項目が1つしかない分類は指標名から省く
+    vary = [d for d in dims if raw["@" + d].nunique() > 1] or dims[-1:]
+
+    def lab(dim: str, code: str) -> str:
+        return _estat_label(classes[dim]["items"].get(code, {}).get("@name", code))
+
+    key = raw[["@" + d for d in vary]].astype(str).agg("|".join, axis=1) if vary else pd.Series("", index=raw.index)
+    area_codes = raw["@area"] if "@area" in raw.columns else pd.Series([None] * len(raw))
+    area_items = classes.get("area", {}).get("items", {})
+    areas = {c: _estat_area(c, area_items.get(c, {}).get("@name")) for c in area_codes.unique()}
+    time_items = classes.get("time", {}).get("items", {})
+    times = {c: _estat_date(c, time_items.get(c, {}).get("@name", "")) for c in raw["@time"].unique()}
+    df = pd.DataFrame({
+        "indicator": sid + ":" + key,
+        "country_code": area_codes.map(lambda c: areas[c][0]),
+        "country_name": area_codes.map(lambda c: areas[c][1]),
+        "date": raw["@time"].map(times),
+        "value": pd.to_numeric(raw["$"], errors="coerce"),
+    }).dropna(subset=["value"])
+    # 同じ年に複数の時点がある場合（年と年度など）は後のものを残す
+    df = df.drop_duplicates(["indicator", "country_code", "date"], keep="last")
+
+    units = raw.get("@unit")
+    for k in df["indicator"].unique():
+        codes = k.split(":", 1)[1].split("|") if vary else []
+        labels = " / ".join(lab(d, c) for d, c in zip(vary, codes))
+        unit = ""
+        if units is not None:
+            u = units[(sid + ":" + key) == k].dropna()
+            unit = f"（{u.iloc[0]}）" if len(u) and u.iloc[0] else ""
+        if not unit and vary:
+            u = classes[vary[-1]]["items"].get(codes[-1], {}).get("@unit")
+            unit = f"（{u}）" if u else ""
+        meta.append({"source": "estat", "indicator": k, "theme": info.get("theme", "日本"),
+                     "name": f"{info.get('name') or title}: {labels}{unit}".rstrip(": "),
+                     "url": f"https://www.e-stat.go.jp/dbview?sid={sid}"})
+    print(f"  estat {sid} {info.get('name') or title}: {len(df)} 件 / {df['indicator'].nunique()} 指標 / "
+          f"{df['country_code'].nunique()} 地域 / {df['date'].min()}〜{df['date'].max()}")
+    return df
+
+
 def fetch_estat(cfg: dict, out: Path, meta: list) -> pd.DataFrame:
-    app_id = os.environ.get("ESTAT_APP_ID")
+    app_id = (os.environ.get("ESTAT_APP_ID") or "").strip()
     ids = {k: v for k, v in cfg.get("stats_data_ids", {}).items() if not k.startswith("_")}
     if not app_id or not ids:
         raise RuntimeError("ESTAT_APP_ID が未設定、または stats_data_ids が空のためスキップ")
-    frames = []
+    frames, errors = [], []
     for sid, info in ids.items():
-        r = get("https://api.e-stat.go.jp/rest/3.0/app/json/getStatsData",
-                {"appId": app_id, "statsDataId": sid, "metaGetFlg": "N", "cntGetFlg": "N"})
-        save_raw(out, "estat", f"{sid}.json", r.content)
-        values = r.json()["GET_STATS_DATA"]["STATISTICAL_DATA"]["DATA_INF"]["VALUE"]
-        df = pd.DataFrame(values)
-        dims = [c for c in df.columns if c.startswith("@") and c not in ("@time", "@unit")]
-        df = pd.DataFrame({
-            "indicator": sid + ":" + df[dims].astype(str).agg("|".join, axis=1),
-            "country_code": "JPN", "country_name": "Japan",
-            "date": df.get("@time", ""), "value": pd.to_numeric(df["$"], errors="coerce"),
-        })
-        frames.append(df)
-        meta.append({"source": "estat", "indicator": sid, **info,
-                     "url": f"https://www.e-stat.go.jp/dbview?sid={sid}"})
-        print(f"  estat {sid}: {len(df)} 件")
+        try:
+            frames.append(_estat_table(app_id, sid, info, out, meta))
+        except Exception as e:  # エラー文（URLなど）にアプリケーションIDを残さない
+            msg = str(e).replace(app_id, "***")
+            errors.append(f"{sid}: {msg}")
+            print(f"  !! estat {sid} 失敗: {msg}", file=sys.stderr)
+    if not frames:
+        raise RuntimeError("e-Stat を1表も取得できませんでした: " + " / ".join(errors)[:500])
     df = pd.concat(frames, ignore_index=True)
     df["source"] = "estat"
     return df
