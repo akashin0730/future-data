@@ -1,0 +1,10 @@
+id,name,start,end,kind,note
+rec1960,1960年の景気後退,1960-04,1961-02,recession,NBER
+rec1969,1969〜70年の景気後退,1969-12,1970-11,recession,NBER
+rec1973,第1次石油危機,1973-11,1975-03,recession,NBER
+rec1980,1980年の景気後退,1980-01,1980-07,recession,NBER（ボルカー引き締め）
+rec1981,1981〜82年の景気後退,1981-07,1982-11,recession,NBER（ボルカー引き締め）
+rec1990,1990〜91年の景気後退,1990-07,1991-03,recession,NBER（S&L危機・湾岸戦争）
+rec2001,ITバブル崩壊,2001-03,2001-11,recession,NBER
+rec2007,世界金融危機,2007-12,2009-06,recession,NBER
+rec2020,コロナ・ショック,2020-02,2020-04,recession,NBER

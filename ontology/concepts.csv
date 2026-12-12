@@ -1,0 +1,15 @@
+id,kind,name,description
+recession,theme,次のリセッション,米国を中心に、次の景気後退がいつ・どのくらいの深さで来るか
+c.recession,concept,景気後退,経済活動が広く・数か月以上落ち込むこと。米国はNBERが後から認定する
+c.yield_curve,concept,金利差（イールドカーブ）,長期金利と短期金利の差。マイナス（逆転）は将来の景気後退の前ぶれとされる
+c.tightening,concept,金融引き締め,中央銀行が政策金利を上げ、お金を借りにくくすること
+c.credit,concept,信用環境,銀行の貸し出し姿勢や社債の上乗せ金利。厳しくなると企業が資金を集めにくくなる
+c.fin_stress,concept,金融ストレス,市場の混乱や資金繰りの緊張の度合い
+c.labor,concept,雇用,失業率・失業保険申請・雇用者数。景気後退が始まると悪化する
+c.household_debt,concept,家計の借金,住宅ローン・カード・消費者ローンの残高と延滞
+c.corp_debt,concept,企業の借金,企業の債務残高と返済負担
+c.inflation,concept,インフレ,物価の上がり方。高いと引き締めが長引く
+c.valuation,concept,株価の割高さ,利益に対する株価の高さ。下落時に家計や企業の資産を減らす
+c.housing,concept,住宅,住宅着工・住宅価格・住宅ローン金利
+c.production,concept,生産,鉱工業生産や景気の総合指数
+c.forecasts,concept,専門家・モデルの予測,専門家調査や統計モデルが出す景気後退確率
