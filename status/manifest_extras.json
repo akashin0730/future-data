@@ -3,77 +3,78 @@
     "status": "ok",
     "rows": 256291,
     "indicators": 42,
-    "at": "2026-12-12T12:16:30.497137+00:00"
+    "at": "2026-12-12T13:18:11.321930+00:00"
   },
   "cbo_projections": {
     "status": "ok",
     "rows": 15995,
     "indicators": 600,
-    "at": "2026-12-12T12:16:31.377596+00:00"
+    "at": "2026-12-12T13:18:13.318382+00:00"
   },
   "commodities": {
     "status": "ok",
     "rows": 50587,
     "indicators": 71,
-    "at": "2026-12-12T12:16:32.501388+00:00"
+    "at": "2026-12-12T13:18:14.396040+00:00"
   },
   "fed_ebp": {
     "status": "ok",
     "rows": 1941,
     "indicators": 3,
-    "at": "2026-12-12T12:16:32.670663+00:00"
+    "at": "2026-12-12T13:18:14.671991+00:00"
   },
   "finra_margin": {
     "status": "ok",
     "rows": 920,
     "indicators": 3,
-    "at": "2026-12-12T12:16:33.092624+00:00"
+    "at": "2026-12-12T13:18:15.134424+00:00"
   },
   "fred_themes": {
     "status": "ok",
     "rows": 166757,
     "indicators": 78,
-    "at": "2026-12-12T12:17:07.004200+00:00"
+    "at": "2026-12-12T13:18:31.504124+00:00"
   },
   "gold_reserves": {
-    "status": "error",
-    "error": "502 Server Error: Bad Gateway for url: https://api.worldbank.org/v2/country/all/indicator/FI.RES.TOTL.CD?format=json&per_page=20000&page=1&date=1960%3A2030",
-    "at": "2026-12-12T12:17:19.272501+00:00"
+    "status": "ok",
+    "rows": 19014,
+    "indicators": 2,
+    "at": "2026-12-12T13:18:32.077638+00:00"
   },
   "ipcc_ssp": {
     "status": "ok",
     "rows": 236610,
     "indicators": 35,
-    "at": "2026-12-12T12:17:23.890794+00:00"
+    "at": "2026-12-12T13:18:40.337575+00:00"
   },
   "market_history": {
     "status": "ok",
     "rows": 35762,
     "indicators": 11,
-    "at": "2026-12-12T12:17:24.401060+00:00"
+    "at": "2026-12-12T13:18:41.461176+00:00"
   },
   "nyfed_recession": {
     "status": "ok",
     "rows": 884,
     "indicators": 1,
-    "at": "2026-12-12T12:17:25.971815+00:00"
+    "at": "2026-12-12T13:18:42.618392+00:00"
   },
   "owid_more": {
     "status": "ok",
     "rows": 211107,
     "indicators": 28,
-    "at": "2026-12-12T12:17:34.700873+00:00"
+    "at": "2026-12-12T13:18:57.633978+00:00"
   },
   "sec_ai_capex": {
     "status": "ok",
     "rows": 11790,
     "indicators": 214,
-    "at": "2026-12-12T12:17:45.749783+00:00"
+    "at": "2026-12-12T13:19:07.961122+00:00"
   },
   "spf_forecasts": {
     "status": "ok",
     "rows": 9338,
     "indicators": 58,
-    "at": "2026-12-12T12:17:47.272322+00:00"
+    "at": "2026-12-12T13:19:10.376381+00:00"
   }
 }
