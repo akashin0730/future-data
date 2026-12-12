@@ -6,15 +6,16 @@
   net_assets      純資産
   inv_fv / inv_cost  投資の時価評価額 / 取得原価
   fv_to_cost      時価÷原価（1を下回るほど評価損が積み上がっている）
-  debt            借入残高（取れるタグのうち最大のもの）
+  debt            借入残高（決算のタグを優先順に使用）
   debt_to_equity  借入÷純資産（解約に借入で応じると上がる）
   buyback_q       自社株買い（非上場BDCでは「解約に応じて払った額」、四半期）
   buyback_pct     buyback_q ÷ 期首の純資産（%）
-非上場BDCの公開買付け（テンダー）結果（SC TO-I/A の最終報告から自動で読み取り）:
+非上場BDCの公開買付け（テンダー）結果（SC TO-I/A の速報・最終報告の文章から自動で読み取り。日付は締切日）:
   tender_requested  解約請求の口数（validly tendered）
   tender_purchased  実際に買い取った口数
   tender_fill_pct   請求に対して応じた割合（%）
-  tender_request_pct 請求口数÷発行済口数（%。発行済は直近のdeiの値）
+  tender_request_pct 請求口数÷発行済口数（%。報告に書かれた値、無ければ直近の発行済口数で計算）
+書き方は会社ごとに違うため、読み取れない回・会社があります（取れた回数はログに出ます）。
 ノンアクルーアル（利払い停止の融資）比率は会社ごとに書き方が違いXBRLの共通タグが無いため、自動取得していません。
 SECの方針で User-Agent に連絡先が必要: 環境変数 SEC_USER_AGENT に「名前 メールアドレス」。
 """
@@ -68,8 +69,9 @@ STOCK = {
     "inv_fv": ["InvestmentOwnedAtFairValue", "InvestmentsFairValueDisclosure"],
     "inv_cost": ["InvestmentOwnedAtCost"],
 }
-DEBT_TAGS = ["LongTermDebt", "DebtInstrumentCarryingAmount", "LongTermDebtNoncurrent", "DebtLongtermAndShorttermCombinedAmount",
-             "SecuredDebt", "LinesOfCreditCurrent", "LongTermLineOfCredit", "NotesPayable", "DebtInstrumentFaceAmount"]
+# 借入残高のタグ（優先順）。DebtInstrumentFaceAmount は与信枠の総額などを含み過大になるので使わない
+DEBT_TAGS = ["DebtLongtermAndShorttermCombinedAmount", "LongTermDebt", "DebtInstrumentCarryingAmount",
+             "LinesOfCreditCurrent", "LongTermLineOfCredit", "SecuredDebt"]
 JA = {
     "nav_ps": "1口あたり純資産(NAV、USD)", "net_assets": "純資産(USD)", "inv_fv": "投資の時価評価額(USD)",
     "inv_cost": "投資の取得原価(USD)", "fv_to_cost": "投資の時価÷原価(倍)", "debt": "借入残高(USD)",
@@ -119,12 +121,8 @@ def _series(facts: dict, tags: list[str], fn, unit: str = "USD") -> pd.Series:
 
 
 def _debt(facts: dict) -> pd.Series:
-    """BDCは借入の書き方がまちまち。期末ごとに、候補タグのうち最大の値を借入残高とみなす。"""
-    parts = [_series(facts, [t], _instant) for t in DEBT_TAGS]
-    parts = [p for p in parts if not p.empty]
-    if not parts:
-        return pd.Series(dtype=float)
-    return pd.concat(parts, axis=1).max(axis=1).sort_index()
+    """BDCは借入の書き方がまちまち。期末ごとに、優先順で最初に見つかったタグの値を借入残高とする。"""
+    return _series(facts, DEBT_TAGS, _instant)
 
 
 def _shares_out(j: dict) -> pd.Series:
@@ -136,61 +134,103 @@ def _shares_out(j: dict) -> pd.Series:
     return d.sort_values("filed").drop_duplicates("end", keep="last").set_index("end")["val"].astype(float).sort_index()
 
 
-_NUM = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,}(?:\.\d+)?)"
-RE_TENDERED = [
-    re.compile(_NUM + r"\s+(?:of\s+the\s+(?:Company|Fund)['’]s\s+)?(?:Class\s+\w+\s+)?(?:common\s+)?shares?[^.]{0,120}?(?:were\s+)?(?:validly|properly)\s+tendered", re.I),
-    re.compile(r"(?:validly|properly)\s+tendered[^.]{0,80}?(?:a\s+total\s+of\s+)?" + _NUM + r"\s+(?:common\s+)?shares", re.I),
-]
-RE_PURCHASED = [
-    re.compile(r"(?:accepted\s+for\s+purchase|purchased|repurchased|accepted\s+for\s+payment)\s+(?:a\s+total\s+of\s+|an\s+aggregate\s+of\s+|approximately\s+)?" + _NUM + r"\s+(?:of\s+the\s+)?(?:Class\s+\w+\s+)?(?:common\s+)?shares", re.I),
-    re.compile(_NUM + r"\s+(?:common\s+)?shares[^.]{0,80}?(?:were|have\s+been)\s+(?:accepted\s+for\s+purchase|purchased|repurchased)", re.I),
-]
+_NUM = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d{3}|\d{4,})"
+UNIT = r"(?:Shares|Units)"
+SH = re.compile(_NUM + r"\.?\s+(?:Class\s+[A-Z]\s+|of\s+the\s+(?:Fund|Company)['’]s\s+)?(?:common\s+)?" + UNIT, re.I)
+DATE = r"((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4})"
+PCT = r"(?:approximately\s+)?(\d+(?:\.\d+)?)\s?%"
 
 
-def _num(s: str) -> float:
+def _num(s):
     return float(s.replace(",", ""))
 
 
-def _first(regs, text) -> float | None:
-    for rg in regs:
-        m = rg.search(text)
-        if m:
-            return _num(m.group(1))
-    return None
+def parse_tender(text: str) -> dict:
+    out = {}
+    m = re.search(r"expired\s+at\s+.{0,60}?\bon\s+" + DATE, text, re.I | re.S) or re.search(r"expir\w*.{0,80}?" + DATE, text, re.I | re.S)
+    if m:
+        out["expiry"] = m.group(1)
+    for m in re.finditer(r"(?:validly|properly|duly)\s+tendered", text, re.I):
+        seg = text[max(0, m.start() - 400):m.start()]
+        seg = re.split(r"(?<=[a-z\)])\.\s|;\s|:\s", seg)[-1]
+        nums = [_num(x) for x in SH.findall(seg)]
+        mm = re.search(r"(\d+(?:\.\d+)?)\s+million\s+(?:of\s+)?" + UNIT, seg, re.I)
+        if not nums and mm:
+            nums = [float(mm.group(1)) * 1e6]
+        if nums:
+            out["requested"] = sum(nums)
+            ctx = seg + " " + text[m.end():m.end() + 300]
+            p = re.search(r"(?:represents|or)\s+" + PCT + r"\s+of\s+(?:the\s+)?(?:aggregate\s+number\s+of\s+(?:the\s+)?)?(?:Company['’]s\s+|Fund['’]s\s+)?(?:outstanding\s+)?" + UNIT, ctx, re.I)
+            if p:
+                out["request_pct"] = float(p.group(1))
+            break
+    m = re.search(r"accepted\s+for\s+purchase\s+(.{0,400})", text, re.I | re.S)
+    if m:
+        seg = m.group(1)
+        if re.match(r"100\s?%", seg):
+            out["purchased"] = out.get("requested")
+            out["fill_pct"] = 100.0
+        else:
+            seg2 = re.split(r"on\s+a\s+pro\s+rat|representing|for\s+approximately|at\s+a\s+purchase|%", seg)[0]
+            nums = [_num(x) for x in SH.findall(seg2)]
+            if nums:
+                out["purchased"] = sum(nums)
+    p = re.search(PCT + r"\s+of\s+the\s+" + UNIT + r"\s+(?:of\s+the\s+(?:Fund|Company)\s+)?(?:that\s+were\s+)?(?:properly|validly)\s+tendered", text, re.I)
+    if p:
+        out["fill_pct"] = float(p.group(1))
+    if out.get("requested") and out.get("purchased"):
+        out["fill_pct"] = out["purchased"] / out["requested"] * 100
+    elif out.get("purchased") and out.get("fill_pct") and "requested" not in out:
+        out["requested"] = out["purchased"] / (out["fill_pct"] / 100)
+    if "request_pct" not in out and out.get("fill_pct"):
+        p = re.search(r"(?:Repurchases\s+are\s+estimated\s+to\s+be|represent(?:s|ing))\s+" + PCT + r"\s+of\s+the\s+(?:total\s+number\s+of\s+)?(?:outstanding\s+)?" + UNIT + r"(?:\s+of\s+the\s+(?:Fund|Company))?\s+outstanding|(?:Repurchases\s+are\s+estimated\s+to\s+be)\s+" + PCT, text, re.I)
+        if p:
+            v = float(p.group(1) or p.group(2))
+            out["request_pct"] = v / (out["fill_pct"] / 100)
+    return out
+
+def _doc_text(url: str) -> str:
+    html = _sec_get(url).text
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html)))
 
 
-def _tenders(cik: int, raw_dir: Path, tic: str) -> list[dict]:
-    """SC TO-I/A（公開買付けの最終報告）から、応募口数と買取口数を読む。"""
+def _tenders(cik: int, raw_dir: Path, tic: str) -> pd.DataFrame:
+    """SC TO-I/A（公開買付けの途中経過・最終報告）から、締切日ごとの請求と応じた量を読む。
+    同じ締切日の報告が複数あるときは、応じた割合は最小・請求割合は最大を採る（最終報告は「100%買い取り」と
+    書くことがあり、按分前の値は速報の方にしか無いため）。"""
     sub = _sec_get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json").json()
     rec = pd.DataFrame(sub.get("filings", {}).get("recent", {}))
     if rec.empty:
-        return []
-    if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
-        print(f"   [debug] {tic} forms: {sorted(set(x for x in rec['form'] if 'TO' in x))} latest={rec['filingDate'].max()}")
-    rec = rec[rec["form"].isin(["SC TO-I/A", "SC TO-I"])]
-    out = []
+        return pd.DataFrame()
+    rec = rec[(rec["form"] == "SC TO-I/A") & (rec["filingDate"] >= "2021-01-01")]
+    rows = []
     for _, f in rec.iterrows():
-        if f["form"] != "SC TO-I/A":
-            continue
         acc = f["accessionNumber"].replace("-", "")
-        url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{f['primaryDocument']}"
+        base = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
         try:
-            html = _sec_get(url).text
+            text = _doc_text(base + f["primaryDocument"])
+            if not re.search(r"tendered", text, re.I) or not re.search(r"accepted\s+for\s+purchase|tendered\s+and\s+not", text, re.I):
+                # 結果が添付書類（投資家向けレターなど）にだけ書かれている会社がある
+                idx = _sec_get(base + "index.json").json().get("directory", {}).get("item", [])
+                for it in idx:
+                    n = it.get("name", "")
+                    if n.lower().endswith((".htm", ".html")) and n != f["primaryDocument"] and "index" not in n.lower():
+                        text += " " + _doc_text(base + n)
         except Exception as e:  # noqa: BLE001
             print(f"   !! {tic} tender {f['filingDate']}: {e}")
             continue
-        text = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html)))
-        req, bought = _first(RE_TENDERED, text), _first(RE_PURCHASED, text)
-        if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
-            i = text.lower().find("tendered")
-            if f["filingDate"] >= "2026-01-01" and i >= 0:
-                print(f"   [debug] {tic} {f['filingDate']} req={req} bought={bought} :: {text[max(0, i-600):i+1200]}")
-        if req is None or bought is None or bought > req * 1.01 or req < 1000:
-            continue  # 結果を含まない途中の修正（期限延長など）
-        out.append({"date": f["filingDate"], "requested": req, "purchased": bought})
-    if out:
-        save(raw_dir, f"{tic}_tenders.json", json.dumps(out).encode())
-    return out
+        r = parse_tender(text)
+        if r.get("expiry") and (r.get("fill_pct") or r.get("request_pct") or r.get("requested")):
+            r["filed"] = f["filingDate"]
+            rows.append(r)
+    if not rows:
+        return pd.DataFrame()
+    d = pd.DataFrame(rows)
+    save(raw_dir, f"{tic}_tenders.csv", d.to_csv(index=False).encode())
+    d["date"] = pd.to_datetime(d["expiry"], format="%B %d, %Y", errors="coerce")
+    d = d.dropna(subset=["date"])
+    agg = {c: fn for c, fn in (("fill_pct", "min"), ("request_pct", "max"), ("requested", "max"), ("purchased", "max")) if c in d}
+    return d.groupby("date").agg(agg).sort_index()
 
 
 def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -253,11 +293,6 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
             r = (got["inv_fv"] / got["inv_cost"]).dropna()
             add(tic, name, cik, "fv_to_cost", r[(r > 0.3) & (r < 2)], kind)
         debt = _debt(f)
-        if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
-            dbg = {t: _series(f, [t], _instant) for t in DEBT_TAGS + ["SharesOutstanding", "CommonStockSharesOutstanding"]}
-            last = got["net_assets"].index.max() if not got["net_assets"].empty else None
-            vals = {t: round(float(v.get(last, float("nan"))) / 1e9, 2) for t, v in dbg.items() if not v.empty and last in v.index}
-            print(f"   [debug] {tic} {last} NA={got['net_assets'].get(last, float('nan'))/1e9 if last is not None else None:.2f} {vals}")
         add(tic, name, cik, "debt", debt, kind)
         if not debt.empty and not got["net_assets"].empty:
             r = (debt / got["net_assets"]).dropna()
@@ -271,21 +306,25 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         print(f"   {tic}: NAV {len(nav)}期, 借入 {len(debt)}期, 買戻し {len(bb)}期")
         if kind == "非上場":
             try:
-                t = _tenders(cik, raw_dir, tic)
+                td = _tenders(cik, raw_dir, tic)
             except Exception as e:  # noqa: BLE001
                 print(f"   !! {tic} tenders: {e}")
-                t = []
-            if t:
-                td = pd.DataFrame(t).drop_duplicates("date", keep="last").set_index("date").sort_index()
-                td.index = pd.to_datetime(td.index)
-                add(tic, name, cik, "tender_requested", td["requested"], kind)
-                add(tic, name, cik, "tender_purchased", td["purchased"], kind)
-                add(tic, name, cik, "tender_fill_pct", td["purchased"] / td["requested"] * 100, kind)
+                td = pd.DataFrame()
+            if not td.empty:
+                if "request_pct" not in td:
+                    td["request_pct"] = float("nan")
                 so = _shares_out(j)
-                if not so.empty:
+                if "requested" in td and not so.empty:  # 請求割合が書かれていない回は、発行済口数から計算
                     base = so.reindex(so.index.union(td.index)).sort_index().ffill().reindex(td.index)
-                    add(tic, name, cik, "tender_request_pct", td["requested"] / base * 100, kind)
-            print(f"   {tic}: テンダー結果 {len(t)}回分")
+                    td["request_pct"] = td["request_pct"].fillna(td["requested"] / base * 100)
+                for k in ("requested", "purchased", "fill_pct", "request_pct"):
+                    if k in td:
+                        add(tic, name, cik, f"tender_{k}", td[k], kind)
+                last = td.iloc[-1]
+                print(f"   {tic}: 解約請求 {len(td)}回分（直近 {td.index[-1].date()}: 請求 {last.get('request_pct', float('nan')):.1f}%、"
+                      f"応じた割合 {last.get('fill_pct', float('nan')):.1f}%）")
+            else:
+                print(f"   {tic}: 解約請求の結果を読み取れず")
     obs = pd.concat(frames, ignore_index=True).sort_values(["indicator", "date"])
     obs["source"] = SOURCE
     m = pd.DataFrame(meta).drop_duplicates("indicator")
