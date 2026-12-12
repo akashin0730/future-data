@@ -33,6 +33,8 @@
 | T15 | bis_credit | 信用・バブル | 国別 与信GDP比ギャップ・与信残高・債務返済比率・住宅価格 | BIS | ✅ | 出典明記で再利用可 |
 | T16 | sec_ai_capex拡張 | AIバブル | 20社に拡大、営業CF・capex÷営業CF・未開始リース・長期債務・減価償却・R&D | SEC | ✅ | |
 | T17 | fred_themes拡張 | 全テーマ | 信用・バブル、FOMC見通し、期待インフレ、電力など計79系列 | FRED | ✅ | |
+| T18 | sec_bdc | リセッション・信用 | 上場・非上場BDCのNAV・借入・評価損・解約請求と応じた割合 | SEC EDGAR | ✅ | 12-13 プライベートクレジット解約問題の裏取りから。GCREDの読み取り値は未確認 |
+| T19 | bdc_discount | リセッション・信用 | 上場BDCの株価÷NAV（月次） | Yahoo×SEC | ✅ | 引用のみ（RESTRICTED_SOURCES） |
 
 ## 一般リスト（急がない）
 

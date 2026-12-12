@@ -314,6 +314,8 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                 if "request_pct" not in td:
                     td["request_pct"] = float("nan")
                 so = _shares_out(j)
+                if so.empty:  # 複数クラスの会社は表紙(dei)に合計が無い → 決算の発行済口数
+                    so = sh
                 if "requested" in td and not so.empty:  # 請求割合が書かれていない回は、発行済口数から計算
                     base = so.reindex(so.index.union(td.index)).sort_index().ffill().reindex(td.index)
                     td["request_pct"] = td["request_pct"].fillna(td["requested"] / base * 100)

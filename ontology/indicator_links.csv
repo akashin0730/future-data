@@ -36,3 +36,10 @@ fred,GDPC1,USA,c.production,一致,,実質GDP
 fred_themes,RECPROUSM156N,USA,c.forecasts,一致,,Chauvet-Pigerの景気後退確率（今すでに後退中かの推定）
 spf_forecasts,spf_recess5,USA,c.forecasts,予測,,専門家調査: 4四半期先に実質GDPが減る確率
 fred,USREC,USA,c.recession,一致,,NBERの景気後退期（1=後退中）
+sec_bdc,BCRED_tender_request_pct,USA,c.private_credit,先行,5,5%を超えると請求の一部しか払われない（解約制限）
+sec_bdc,OCIC_tender_request_pct,USA,c.private_credit,先行,5,5%を超えると請求の一部しか払われない（解約制限）
+sec_bdc,BCRED_nav_ps,USA,c.private_credit,一致,,1口あたり純資産。下がると評価損が出ている
+sec_bdc,BCRED_debt_to_equity,USA,c.private_credit,一致,,借入÷純資産。解約に借入で応じると上がる
+sec_bdc,ARCC_fv_to_cost,USA,c.private_credit,一致,1,投資の時価÷原価。1を下回ると評価損
+fred_themes,LNFACBW027SBOG,USA,c.private_credit,背景,,銀行からノンバンク（プライベートクレジット等）への融資残高
+fred_themes,BAMLH0A3HYC,USA,c.credit,先行,,CCC格以下の社債スプレッド。信用悪化の初期に広がりやすい

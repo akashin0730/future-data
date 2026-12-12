@@ -13,3 +13,4 @@ c.valuation,concept,株価の割高さ,利益に対する株価の高さ。下�
 c.housing,concept,住宅,住宅着工・住宅価格・住宅ローン金利
 c.production,concept,生産,鉱工業生産や景気の総合指数
 c.forecasts,concept,専門家・モデルの予測,専門家調査や統計モデルが出す景気後退確率
+c.private_credit,concept,プライベートクレジット,銀行以外のファンドが企業に直接貸す融資。個人向けファンドは解約を四半期5%程度に制限している
