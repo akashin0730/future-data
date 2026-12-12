@@ -36,7 +36,7 @@ body.home .hero-text h1{font-size:clamp(1.7rem,4.5vw,2.6rem);margin:0;letter-spa
 body.home .hero-text p{margin:.3em 0 0;color:var(--muted)}
 body.home .search{max-width:720px;padding:18px 16px 26px}
 body.home #q{font-size:1.1rem;padding:14px 44px 14px 18px;border-radius:14px}
-body.home .bar .brand{visibility:hidden}
+body.home .bar{display:none}
 
 main{max-width:1120px;margin:0 auto;padding:8px 16px 40px;outline:none}
 footer{max-width:1120px;margin:0 auto;padding:20px 16px 40px;border-top:1px solid var(--line);font-size:.85rem}
@@ -119,3 +119,7 @@ th{color:var(--muted);font-weight:500;font-size:.8rem}
   #addc{width:100%}.add{flex:1 1 100%}
 }
 .list li.more{padding:10px 0;border-bottom:0}
+.more-links{display:flex;gap:20px;justify-content:center;margin:22px 0 0;font-size:.92rem}
+.fold{margin-top:24px}.fold summary{cursor:pointer;color:var(--muted);padding:6px 0}.fold[open] summary{margin-bottom:8px}
+body.home .hero-text{padding-top:44px}
+.tile .spark{margin-top:auto}

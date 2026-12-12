@@ -212,17 +212,11 @@ function home() {
     return `<a class="tile" href="#/t/${t.key}">
       <span class="tname">${esc(t.name)}</span><span class="lead">${esc(t.lead)}</span>
       ${s ? `<span class="kpi"><b>${fmt(last[1])}</b> <small>${esc(s.label)}・${esc(fmtX(last[0]))}</small></span>${sparkline(s.data)}` : ""}
-      <span class="go">グラフを見る →</span></a>`;
+      </a>`;
   }).join("");
-  const chips = ["日本 人口", "日本 出生率", "金価格", "長短金利差", "シラーPER", "設備投資", "世界 CO2", "将来 人口"]
-    .map(q => `<a class="chip" href="#/all?q=${encodeURIComponent(q)}">${esc(q)}</a>`).join("");
-  const major = D.major.map(c => `<a class="chip country" href="#/c/${c}">${esc(cname(c))}</a>`).join("");
-  const cats = themeCounts().map(([t, n]) => `<a class="chip" href="#/all?t=${encodeURIComponent(t)}">${esc(t)} <small>${n}</small></a>`).join("");
   view.innerHTML = `
-    <section class="quick"><h2 class="sr">よく見られる検索</h2><div class="chips">${chips}</div></section>
-    <section><h2>4つのテーマ</h2><div class="tiles">${tiles}</div></section>
-    <section><h2>国から探す</h2><div class="chips">${major}<a class="chip more" href="#/c">すべての国・地域 →</a></div></section>
-    <section><h2>分野から探す <small>${D.inds.length.toLocaleString()} 指標</small></h2><div class="chips">${cats}</div></section>`;
+    <div class="tiles">${tiles}</div>
+    <p class="more-links"><a href="#/all">すべてのデータ（${D.inds.length.toLocaleString()}）</a><a href="#/c">国から探す</a></p>`;
 }
 
 function themeCounts(items = D.inds) {
@@ -238,15 +232,15 @@ function themePage(key) {
   const related = D.inds.filter(i => t.related.includes(i.t)).sort((a, b) => t.related.indexOf(a.t) - t.related.indexOf(b.t));
   view.innerHTML = `
     <nav class="crumb"><a href="#/">トップ</a> › ${esc(t.name)}</nav>
-    <h2 class="page-h">${esc(t.name)} <small>${esc(t.lead)}</small></h2>
+    <h2 class="page-h">${esc(t.name)}</h2>
     <div class="grid">${t.charts.map((c, k) => `
       <article class="card"><h3>${esc(c.title)}</h3>${c.desc ? `<p>${esc(c.desc)}</p>` : ""}
         <div class="canvas"><canvas id="tc${k}"></canvas></div>
-        <p class="links">${c.series.filter(s => s.id).map(s => `<a href="#/d/${s.id}">${esc(s.label)} のデータを開く →</a>`).join(" ")}</p>
+        <p class="links">${c.series.filter(s => s.id).map(s => `<a href="#/d/${s.id}">${esc(s.label)} を開く</a>`).join(" ")}</p>
       </article>`).join("")}</div>
-    <section><h2>関連データ <small>${related.length} 件</small></h2>
+    <details class="fold"><summary>関連データ（${related.length}件）</summary>
       <input class="filter" id="rf" type="search" placeholder="この中から絞り込み">
-      <ul class="list" id="rl"></ul></section>`;
+      <ul class="list" id="rl"></ul></details>`;
   t.charts.forEach((c, k) => {
     const kind = typeof c.series[0].data[0]?.[0] === "number" ? "year" : "date";
     drawChart($(`#tc${k}`), c.series, kind, {recessions: true});
@@ -355,26 +349,23 @@ async function indicatorPage(id, params) {
   const isSsp = ind.s === "ipcc_ssp" && /^SSP\d_/.test(ind.i);
   let ssp = params.get("ssp") === "1" && isSsp;
   const theme = D.themes.find(t => t.related.includes(ind.t));
-  const related = D.inds.filter(i => i !== ind && i.t === ind.t && (!sel[0] || hasCountry(i, sel[0]) || !multi)).slice(0, 12);
 
   view.innerHTML = `
     <nav class="crumb"><a href="#/">トップ</a> › ${theme ? `<a href="#/t/${theme.key}">${esc(theme.name)}</a>` : `<a href="#/all?t=${encodeURIComponent(ind.t)}">${esc(ind.t || "その他")}</a>`} › ${esc(ind.n)}</nav>
     <h2 class="page-h">${esc(ind.n)}</h2>
-    <p class="sub">${ind.o ? `${esc(ind.o)} ・ ` : ""}分野: ${esc(ind.t || "その他")} ・ 期間: ${esc(span(ind))} ・ 出典: ${ind.u ? `<a href="${esc(ind.u)}" target="_blank" rel="noopener">${esc(ind.s)}</a>` : esc(ind.s)}</p>
+    <p class="sub">${esc(span(ind))} ・ 出典: ${ind.u ? `<a href="${esc(ind.u)}" target="_blank" rel="noopener">${esc(ind.s)}</a>` : esc(ind.s)}</p>
     ${multi ? `<div class="picker">
       <div class="sel" id="sel"></div>
-      <div class="add"><input id="addc" type="search" autocomplete="off" placeholder="国・地域を追加（${avail.length}件から）" aria-label="国・地域を追加"><ul id="addl" class="dd" hidden></ul></div>
-      <div class="quickc" id="quickc"></div>
+      <div class="add"><input id="addc" type="search" autocomplete="off" placeholder="＋ 国を追加" aria-label="国・地域を追加"><ul id="addl" class="dd" hidden></ul></div>
     </div>` : ""}
     <div class="toolbar">
       <div class="seg" id="range">${[["all", "全期間"], ["50", "50年"], ["20", "20年"], ["10", "10年"]].map(([v, l]) => `<button data-r="${v}">${l}</button>`).join("")}</div>
-      ${isSsp ? `<label class="toggle"><input type="checkbox" id="ssp"> 5つのシナリオを並べる</label>` : ""}
+      ${isSsp ? `<label class="toggle"><input type="checkbox" id="ssp"> 5シナリオ比較</label>` : ""}
       <span class="grow"></span>
-      <button id="csv">CSVで保存</button><button id="copy">リンクをコピー</button>
+      <button id="csv">CSV</button>
     </div>
     <div class="card big"><div class="canvas"><canvas id="main"></canvas></div><p class="note" id="cnote"></p></div>
-    <table class="latest" id="latest"></table>
-    ${related.length ? `<section><h2>同じ分野のデータ</h2><ul class="list">${related.map(i => indRow(i, sel.length && multi ? [sel[0]] : [])).join("")}</ul></section>` : ""}`;
+    <table class="latest" id="latest"></table>`;
 
   const sspSiblings = async () => {
     const out = [];
@@ -409,13 +400,11 @@ async function indicatorPage(id, params) {
     const usOnly = sel.every(c => c === "" || c === "USA");
     drawChart($("#main"), lines, s.x, {recessions: usOnly, from});
     $("#cnote").textContent = usOnly && s.x === "date" ? "灰色の帯は米国の景気後退期（NBER）です。" : "";
-    $("#latest").innerHTML = `<thead><tr><th>${ssp ? "シナリオ" : multi ? "国・地域" : ""}</th><th>最新の値</th><th>時点</th><th>10年前</th></tr></thead><tbody>` +
+    $("#latest").innerHTML = `<thead><tr><th>${ssp ? "シナリオ" : multi ? "国・地域" : ""}</th><th>最新</th><th>時点</th></tr></thead><tbody>` +
       lines.map((l, k) => {
         const last = l.data[l.data.length - 1];
-        if (!last) return `<tr><td><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(l.label)}</td><td colspan="3">データなし</td></tr>`;
-        const target = s.x === "year" ? last[0] - 10 : `${+last[0].slice(0, 4) - 10}${last[0].slice(4)}`;
-        const prev = [...l.data].reverse().find(p => p[0] <= target);
-        return `<tr><td><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(l.label)}</td><td><b>${fmt(last[1])}</b></td><td>${esc(fmtX(last[0]))}</td><td>${prev ? fmt(prev[1]) : "–"}</td></tr>`;
+        if (!last) return `<tr><td><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(l.label)}</td><td colspan="2">データなし</td></tr>`;
+        return `<tr><td><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(l.label)}</td><td><b>${fmt(last[1])}</b></td><td>${esc(fmtX(last[0]))}</td></tr>`;
       }).join("") + "</tbody>";
     view.querySelectorAll("#range button").forEach(b => b.classList.toggle("on", b.dataset.r === range));
     if (multi) renderPicker();
@@ -426,8 +415,6 @@ async function indicatorPage(id, params) {
     $("#sel").innerHTML = ssp
       ? `<span class="pill">${esc(cname(sel[0]))}</span><small>シナリオ比較は1か国ずつ表示します</small>`
       : sel.map((c, k) => `<span class="pill" style="--c:${COLORS[k % COLORS.length]}">${esc(cname(c))}${sel.length > 1 ? `<button data-x="${esc(c)}" aria-label="${esc(cname(c))}を外す">×</button>` : ""}</span>`).join("");
-    const quick = D.major.filter(c => avail.includes(c) && !sel.includes(c)).slice(0, 8);
-    $("#quickc").innerHTML = quick.length && sel.length < MAX_COUNTRIES && !ssp ? `<small>追加:</small> ` + quick.map(c => `<button class="chip" data-a="${c}">＋${esc(cname(c))}</button>`).join("") : "";
   };
 
   if (multi) {
@@ -467,11 +454,6 @@ async function indicatorPage(id, params) {
   $("#range").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) { range = b.dataset.r; draw(); } });
   if (isSsp) { $("#ssp").checked = ssp; $("#ssp").addEventListener("change", e => { ssp = e.target.checked; if (ssp) sel = [sel[0]]; draw(); }); }
   $("#csv").addEventListener("click", () => downloadCsv(ind, lines, s.x));
-  $("#copy").addEventListener("click", async e => {
-    try { await navigator.clipboard.writeText(location.href); e.target.textContent = "コピーしました"; }
-    catch { prompt("このリンクをコピーしてください", location.href); }
-    setTimeout(() => e.target.textContent = "リンクをコピー", 1800);
-  });
   draw();
 }
 
