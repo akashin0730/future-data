@@ -165,6 +165,8 @@ def _tenders(cik: int, raw_dir: Path, tic: str) -> list[dict]:
     rec = pd.DataFrame(sub.get("filings", {}).get("recent", {}))
     if rec.empty:
         return []
+    if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
+        print(f"   [debug] {tic} forms: {sorted(set(x for x in rec['form'] if 'TO' in x))} latest={rec['filingDate'].max()}")
     rec = rec[rec["form"].isin(["SC TO-I/A", "SC TO-I"])]
     out = []
     for _, f in rec.iterrows():
@@ -181,7 +183,8 @@ def _tenders(cik: int, raw_dir: Path, tic: str) -> list[dict]:
         req, bought = _first(RE_TENDERED, text), _first(RE_PURCHASED, text)
         if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
             i = text.lower().find("tendered")
-            print(f"   [debug] {tic} {f['filingDate']} {f['primaryDocument']} req={req} bought={bought} :: {text[max(0, i-200):i+250] if i >= 0 else text[:200]}")
+            if f["filingDate"] >= "2026-01-01" and i >= 0:
+                print(f"   [debug] {tic} {f['filingDate']} req={req} bought={bought} :: {text[max(0, i-600):i+1200]}")
         if req is None or bought is None or bought > req * 1.01 or req < 1000:
             continue  # 結果を含まない途中の修正（期限延長など）
         out.append({"date": f["filingDate"], "requested": req, "purchased": bought})
