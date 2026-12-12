@@ -26,6 +26,24 @@ worldbank,GOV_WGI_GE.EST,政治,政府の有効性,https://data.worldbank.org/in
 worldbank,GOV_WGI_RQ.EST,政治,規制の質,https://data.worldbank.org/indicator/GOV_WGI_RQ.EST,
 worldbank,GOV_WGI_RL.EST,政治,法の支配,https://data.worldbank.org/indicator/GOV_WGI_RL.EST,
 worldbank,GOV_WGI_CC.EST,政治,汚職の抑制,https://data.worldbank.org/indicator/GOV_WGI_CC.EST,
+imf,NGDP_RPCH,経済,実質GDP成長率(%)（予測含む）,https://www.imf.org/external/datamapper/NGDP_RPCH,
+imf,NGDPD,経済,名目GDP(10億USD)（予測含む）,https://www.imf.org/external/datamapper/NGDPD,
+imf,PPPGDP,経済,"GDP(PPP, 10億国際ドル)（予測含む）",https://www.imf.org/external/datamapper/PPPGDP,
+imf,NGDPDPC,経済,1人当たり名目GDP(USD)（予測含む）,https://www.imf.org/external/datamapper/NGDPDPC,
+imf,PCPIPCH,経済,インフレ率(%)（予測含む）,https://www.imf.org/external/datamapper/PCPIPCH,
+imf,LUR,経済,失業率(%)（予測含む）,https://www.imf.org/external/datamapper/LUR,
+imf,GGXWDG_NGDP,経済,政府総債務(GDP比%)（予測含む）,https://www.imf.org/external/datamapper/GGXWDG_NGDP,
+imf,BCA_NGDPD,経済,経常収支(GDP比%)（予測含む）,https://www.imf.org/external/datamapper/BCA_NGDPD,
+imf,LP,人口,人口(百万人)（予測含む）,https://www.imf.org/external/datamapper/LP,
+un_wpp,TPopulation1July,人口,"総人口(千人, 7月1日)（2100年までの推計・中位）",https://population.un.org/wpp/,WPP2024
+un_wpp,PopGrowthRate,人口,人口増加率(%)（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,MedianAgePop,人口,年齢中央値（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,TFR,人口,合計特殊出生率（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,LEx,人口,平均寿命（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,NetMigrations,人口,純移動数(千人)（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,Births,人口,出生数(千人)（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,Deaths,人口,死亡数(千人)（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
+un_wpp,PopDensity,人口,人口密度（2100年までの推計・中位）,https://population.un.org/wpp/,WPP2024
 fred,GDPC1,米国経済,米実質GDP(四半期),https://fred.stlouisfed.org/series/GDPC1,
 fred,CPIAUCSL,米国経済,米CPI(月次),https://fred.stlouisfed.org/series/CPIAUCSL,
 fred,UNRATE,米国経済,米失業率(月次),https://fred.stlouisfed.org/series/UNRATE,
