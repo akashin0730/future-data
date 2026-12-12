@@ -1,0 +1,14 @@
+from,relation,to,lag_months,confidence,evidence,note
+c.tightening,引き起こす,c.yield_curve,0-6,強い,https://www.newyorkfed.org/research/capital_markets/ycfaq,短期金利が上がると長短金利差が縮み、逆転しやすい
+c.yield_curve,先行する,c.recession,6-18,強い,https://www.newyorkfed.org/research/current_issues/ci2-7.html,10年-3か月金利差の逆転は1960年以降の米景気後退の前にほぼ毎回起きた（だまし・長い遅れもある）
+c.tightening,引き起こす,c.credit,3-12,強い,https://www.federalreserve.gov/data/sloos.htm,利上げ後に銀行が貸し出し基準を厳しくしやすい
+c.credit,先行する,c.recession,3-12,強い,https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html,超過社債プレミアム(EBP)の上昇は景気後退の前ぶれ（Gilchrist & Zakrajšek 2012）
+c.fin_stress,引き起こす,c.recession,0-6,諸説あり,https://www.chicagofed.org/research/data/nfci/about,金融の混乱が実体経済に波及する。2008年が典型。ストレスは景気後退と同時に高まることも多い
+c.labor,一致する,c.recession,0-3,強い,https://www.hamiltonproject.org/publication/policy-proposal/direct-stimulus-payments-to-individuals/,失業率の3か月平均が直近12か月の最低から0.5pt上がると景気後退入り（サーム・ルール）
+c.household_debt,強める,c.recession,,諸説あり,https://www.bis.org/statistics/c_gaps.htm,借金が多いほど景気後退が深くなりやすい（時期の予測よりも深さの目安）
+c.corp_debt,強める,c.recession,,諸説あり,https://www.bis.org/statistics/c_gaps.htm,同上。企業の返済負担が重いと投資と雇用の削減が大きくなる
+c.inflation,引き起こす,c.tightening,0-12,強い,https://www.federalreserve.gov/monetarypolicy.htm,インフレが高いと中央銀行は利上げする
+c.valuation,強める,c.recession,,仮説,https://shillerdata.com/,割高な株価の下落は資産効果で消費を冷やす。時期の予測力は弱い
+c.housing,先行する,c.recession,6-18,諸説あり,https://www.nber.org/papers/w13428,住宅は景気循環の先頭に立つことが多い（Leamer 2007）
+c.production,一致する,c.recession,0-3,強い,https://www.chicagofed.org/research/data/cfnai/current-data,生産・活動指数は景気後退と同時に落ちる
+c.forecasts,測る,c.recession,0-12,諸説あり,https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/spf-anxious-index,専門家は景気後退の始まりを当てるのが苦手とされる。市場の見方の参考として使う

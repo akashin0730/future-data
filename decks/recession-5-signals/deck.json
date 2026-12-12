@@ -1,0 +1,67 @@
+{
+  "file": "recession-5-signals.pptx",
+  "theme": "recession",
+  "question": "次のリセッションはいつ来る？",
+  "pages": [
+    {"type": "title", "title": "次のリセッションはいつ来る？", "subtitle": "過去60年のデータで見る、5つのサイン",
+     "notes": "この動画の問い。結論はあとのページで自分の言葉で話す。"},
+
+    {"type": "map", "center": "c.recession", "include": ["c.yield_curve", "c.credit", "c.fin_stress", "c.labor", "c.housing", "c.household_debt"], "title": "景気後退の前に何が起きるのか",
+     "message": "左から右へ「原因 → 景気後退」。線の上は、何か月くらい先に効くか",
+     "notes": "地図の全体像を先に見せる。この後のページは、この地図の箱を1つずつデータで確かめていく流れ。"},
+
+    {"type": "chart", "title": "サイン1: 長短金利差（10年−3か月）",
+     "message": "0より下（逆転）が続いたあと、景気後退（灰色）が来ることが多かった",
+     "lines": [{"source": "fred_themes", "indicator": "GS10", "minus": {"source": "fred_themes", "indicator": "TB3MS"}, "label": "10年−3か月 金利差"}],
+     "start": 1960, "unit": "%", "threshold": {"value": 0, "label": "0（ここより下が逆転）"},
+     "notes": "1960年以降、景気後退の前にはほぼ毎回逆転した。ただし逆転しても景気後退が来なかった時期（1966年など）や、逆転から後退まで2年近くかかった時期もある。月次のGS10−TB3MSで計算。"},
+
+    {"type": "chart", "title": "金利差から計算した、12か月後の景気後退確率",
+     "message": "NY連銀と同じ式で計算。横軸は「予測の対象月」なので、線は1年先まで伸びている",
+     "lines": [{"source": "nyfed_recession", "indicator": "nyfed_rec_prob_12m", "label": "12か月後の景気後退確率"}],
+     "start": 1960, "unit": "%", "digits": 1, "threshold": {"value": 30, "label": "30%（過去の警戒ラインの目安）"},
+     "notes": "式: Φ(−0.5333 − 0.6330 × 金利差)。金利差だけを使う単純なモデルなので、他のサインと合わせて見る。"},
+
+    {"type": "chart", "title": "サイン2: 社債の「超過プレミアム」（EBP）",
+     "message": "企業の倒産リスクでは説明できない上乗せ金利。0より上は投資家がリスクを嫌っている状態",
+     "lines": [{"source": "fed_ebp", "indicator": "fed_ebp", "label": "EBP"}],
+     "start": 1973, "unit": "%pt", "threshold": {"value": 0, "label": "0"},
+     "notes": "FRBのGilchrist & Zakrajšekの指標。2008年は景気後退の前から上がり始めた。"},
+
+    {"type": "chart", "title": "サイン3: サーム・ルール（失業率の上がり方）",
+     "message": "失業率の3か月平均が、直近12か月の最低から0.5pt上がると「景気後退入り」とされる",
+     "lines": [{"source": "fred_themes", "indicator": "SAHMREALTIME", "label": "サーム・ルール指標"}],
+     "start": 1960, "unit": "pt", "threshold": {"value": 0.5, "label": "0.5（発動ライン）"},
+     "notes": "先行指標ではなく、景気後退が始まったことを早く知るための指標。2024年夏に一時0.5を超えたが景気後退にはならなかった（だまし）。"},
+
+    {"type": "chart", "title": "サイン4: 新規失業保険申請件数",
+     "message": "解雇が増えると、景気後退の前から増え始めることが多い（月平均、千件）",
+     "lines": [{"source": "fred_themes", "indicator": "ICSA", "label": "新規失業保険申請（千件）", "resample": "MS", "scale": 0.001}],
+     "start": 1990, "unit": "千件", "digits": 0, "year_step": 5,
+     "notes": "週次の値を月平均にした。2020年のコロナ時は桁違いに跳ね上がるので、必要ならグラフの開始年や範囲を変える。"},
+
+    {"type": "chart", "title": "サイン5: 銀行の貸し出し姿勢",
+     "message": "企業向けの融資基準を「厳しくした」銀行の割合 − 「緩めた」割合。0より上は貸し渋り側",
+     "lines": [{"source": "fred_themes", "indicator": "DRTSCILM", "label": "融資基準 厳格化超（大中企業）"}],
+     "start": 1990, "unit": "%", "digits": 1, "year_step": 5, "threshold": {"value": 0, "label": "0"},
+     "notes": "FRBの銀行融資担当者調査（SLOOS）、四半期。"},
+
+    {"type": "chart", "title": "専門家とモデルはどう見ているか",
+     "message": "専門家調査（4四半期先にGDPが減る確率）と、統計モデルの「今すでに後退中」の確率",
+     "lines": [{"source": "spf_forecasts", "indicator": "spf_recess5", "label": "専門家: 4四半期先にGDPが減る確率"},
+               {"source": "fred_themes", "indicator": "RECPROUSM156N", "label": "Chauvet-Piger: 今すでに後退中の確率"}],
+     "start": 1990, "unit": "%", "digits": 0, "year_step": 5,
+     "notes": "専門家は景気後退の始まりを当てるのが苦手とされる（フィラデルフィア連銀 Anxious Index の解説）。Chauvet-Pigerは「予測」ではなく「今の判定」。"},
+
+    {"type": "latest", "title": "いまの数値まとめ",
+     "message": "地図に「目安」がある指標の最新値。上回る／下回るは事実だけで、判断はしていない",
+     "indicators": ["T10Y3M", "nyfed_rec_prob_12m", "fed_ebp", "fed_est_prob", "SAHMREALTIME", "DRTSCILM", "NFCI", "CFNAIMA3"],
+     "notes": "表の数字は自動で最新になる。ここから先の解釈は次のページで。"},
+
+    {"type": "blank", "title": "私の見立て", "message": "ここは自分の言葉で書くページ",
+     "boxes": ["次の景気後退の時期", "そう考える根拠", "反対の見方・外れる条件"],
+     "notes": "Claudeと壁打ちした論点をここに書く。"},
+
+    {"type": "sources", "title": "出典"}
+  ]
+}
