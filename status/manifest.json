@@ -1,9 +1,9 @@
 {
-  "started_at": "2026-12-12T12:04:25.827717+00:00",
+  "started_at": "2026-12-12T12:14:50.399287+00:00",
   "sources": {
     "worldbank": {
-      "status": "ok",
-      "rows": 285993
+      "status": "error",
+      "error": "HTTP 502: https://api.worldbank.org/v2/country/all/indicator/SP.POP.GROW"
     },
     "imf": {
       "status": "ok",
@@ -30,6 +30,6 @@
       "rows": 120561
     }
   },
-  "total_rows": 1711354,
-  "finished_at": "2026-12-12T12:09:47.421060+00:00"
+  "total_rows": 1425361,
+  "finished_at": "2026-12-12T12:16:11.728764+00:00"
 }
