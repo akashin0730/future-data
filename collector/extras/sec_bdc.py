@@ -179,6 +179,9 @@ def _tenders(cik: int, raw_dir: Path, tic: str) -> list[dict]:
             continue
         text = re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", html)))
         req, bought = _first(RE_TENDERED, text), _first(RE_PURCHASED, text)
+        if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
+            i = text.lower().find("tendered")
+            print(f"   [debug] {tic} {f['filingDate']} {f['primaryDocument']} req={req} bought={bought} :: {text[max(0, i-200):i+250] if i >= 0 else text[:200]}")
         if req is None or bought is None or bought > req * 1.01 or req < 1000:
             continue  # 結果を含まない途中の修正（期限延長など）
         out.append({"date": f["filingDate"], "requested": req, "purchased": bought})
@@ -233,14 +236,25 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         save(raw_dir, f"{tic}.json", json.dumps(j).encode())
         f = j.get("facts", {}).get("us-gaap", {})
         nav = _series(f, ["NetAssetValuePerShare"], _instant, "USD/shares")
-        add(tic, name, cik, "nav_ps", nav, kind)
         got = {k: _series(f, tags, _instant) for k, tags in STOCK.items()}
+        # 複数クラスの非上場BDCはクラス別にしかNAVを載せないことが多い → 純資産÷発行済口数で補う（クラス間の差は小さい）
+        sh = _series(f, ["SharesOutstanding", "CommonStockSharesOutstanding"], _instant, "shares")
+        if not sh.empty and not got["net_assets"].empty:
+            calc = (got["net_assets"] / sh).dropna()
+            calc = calc[(calc > 1) & (calc < 1000)]
+            nav = pd.concat([nav, calc[~calc.index.isin(nav.index)]]).sort_index()
+        add(tic, name, cik, "nav_ps", nav, kind)
         for k, s in got.items():
             add(tic, name, cik, k, s, kind)
         if not got["inv_fv"].empty and not got["inv_cost"].empty:
             r = (got["inv_fv"] / got["inv_cost"]).dropna()
             add(tic, name, cik, "fv_to_cost", r[(r > 0.3) & (r < 2)], kind)
         debt = _debt(f)
+        if os.environ.get("SEC_BDC_DEBUG", "1") == "1":
+            dbg = {t: _series(f, [t], _instant) for t in DEBT_TAGS + ["SharesOutstanding", "CommonStockSharesOutstanding"]}
+            last = got["net_assets"].index.max() if not got["net_assets"].empty else None
+            vals = {t: round(float(v.get(last, float("nan"))) / 1e9, 2) for t, v in dbg.items() if not v.empty and last in v.index}
+            print(f"   [debug] {tic} {last} NA={got['net_assets'].get(last, float('nan'))/1e9 if last is not None else None:.2f} {vals}")
         add(tic, name, cik, "debt", debt, kind)
         if not debt.empty and not got["net_assets"].empty:
             r = (debt / got["net_assets"]).dropna()
