@@ -30,9 +30,11 @@
     <input id="q" type="search" autocomplete="off" spellcheck="false"
            placeholder="検索（例: 日本 出生率、金価格、失業率）"
            aria-label="国や指標で検索" aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">
+    <button id="mic" type="button" hidden aria-pressed="false" aria-label="音声で検索" title="音声で検索（M キー）"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
     <ul id="suggest" role="listbox" hidden></ul>
   </div>
 </header>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 <main id="view" tabindex="-1"><p class="loading">読み込み中…</p></main>
 <footer>
   <p><span id="updated"></span> ・ <a href="#/about">出典・ダウンロード</a></p>

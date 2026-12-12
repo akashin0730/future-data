@@ -123,3 +123,10 @@ th{color:var(--muted);font-weight:500;font-size:.8rem}
 .fold{margin-top:24px}.fold summary{cursor:pointer;color:var(--muted);padding:6px 0}.fold[open] summary{margin-bottom:8px}
 body.home .hero-text{padding-top:44px}
 .tile .spark{margin-top:auto}
+#mic{position:absolute;right:24px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);padding:6px;border-radius:50%;display:flex}
+#mic[hidden]{display:none}#mic:hover{color:var(--accent);background:var(--accent-bg)}
+#mic.on{color:#fff;background:#d33;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(221,51,51,.2)}}
+body.home #mic{right:26px}body.home #mic svg{width:24px;height:24px}
+#toast{max-width:1088px;margin:10px auto 0;padding:8px 14px;border-radius:8px;background:var(--accent-bg);font-size:.9rem}
+#toast a{margin-left:.5em}

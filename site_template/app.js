@@ -35,6 +35,24 @@ const SYNONYMS = {
   "原油": ["原油", "oil", "wti", "ブレント"], "石油": ["原油", "石油"], "失業": ["失業"], "雇用": ["雇用", "失業"],
   "バブル": ["バブル", "cape", "与信", "信用", "マージン", "バフェット"], "半導体": ["半導体", "nvidia", "micron", "intel"],
   "温暖化": ["co2", "温室効果"], "人口": ["人口"], "将来": ["ssp", "予測", "見通し", "推計"], "予測": ["予測", "見通し", "ssp", "推計"],
+  "長短金利差": ["金利差", "逆イールド"], "金利差": ["金利差"], "s&p500": ["s&p", "cape", "シラー"], "s&p": ["s&p", "cape", "シラー"],
+  "シラーper": ["cape", "シラー"], "per": ["cape", "per"], "設備投資": ["設備投資", "capex"],
+  "えすあんどぴー": ["s&p"], "エスアンドピー": ["s&p"], "ナスダック": ["nasdaq"], "エヌビディア": ["nvidia"],
+  "マイクロソフト": ["microsoft"], "グーグル": ["alphabet"], "アマゾン": ["amazon"], "メタ": ["meta"], "オラクル": ["oracle"],
+};
+// 言い換え表のキーも正規化しておく（カタカナのキーはひらがなで引かれるため）
+const SYN = new Map(Object.entries(SYNONYMS).map(([k, v]) => [norm(k), v]));
+// 話し言葉の飾り（音声入力や「日本の出生率を見せて」のような入力のため）
+const SPOKEN = [["えすあんどぴー", "s&p"], ["えすぴー", "s&p"], ["じーでぃーぴー", "gdp"], ["しーぴーあい", "cpi"], ["えーあい", "ai"]];
+const FILLERS = ["を見せて", "見せて", "を表示して", "を表示", "を調べて", "調べて", "を教えて", "教えて", "のグラフ", "グラフ", "の推移", "推移", "のデータ", "データ", "ください",
+  "をみせて", "をみたい", "をひょうじして", "をひょうじ", "をしらべて", "についておしえて", "をおしえて", "について",
+  "のぐらふ", "ぐらふ", "のすいい", "すいい", "のでーた", "でーた", "ください", "みせて", "おしえて"];
+const PARTICLES = new Set(["の", "と", "を", "は", "が", "で", "に", "や", "も", "と の"]);
+const cleanQuery = q => {
+  let t = norm(q).replace(/[。、!?！？]/g, " ");
+  for (const f of FILLERS) t = t.split(norm(f)).join(" ");
+  for (const [a, b] of SPOKEN) t = t.split(a).join(b);
+  return t;
 };
 
 let countryNames = [];  // [正規化名, 国コード]（長い順）
@@ -50,7 +68,7 @@ function buildCountryNames() {
 
 // 検索語から国を取り出す。「日本出生率」のように続けて書いても拾う
 function splitQuery(q) {
-  let rest = " " + norm(q) + " ";
+  let rest = " " + cleanQuery(q) + " ";
   const found = [];
   for (const [n, code] of countryNames) {
     if (found.length >= MAX_COUNTRIES) break;
@@ -65,7 +83,10 @@ function splitQuery(q) {
     rest = rest.slice(0, i) + " " + rest.slice(i + (ascii ? n.length + 2 : n.length)) ;
     rest = " " + rest.trim() + " ";
   }
-  return {codes: found, words: rest.trim() ? rest.trim().split(/\s+/) : []};
+  // 「日本の出生率」「日本と韓国の」のような助詞を外す
+  const words = rest.trim().split(/[\sのと]+/).map(w => w.replace(/^(の|と|を|における)+/, "").replace(/(の|を|は)$/, ""))
+    .filter(w => w && !PARTICLES.has(w));
+  return {codes: found, words};
 }
 
 function hay(ind) {
@@ -77,10 +98,10 @@ function hay(ind) {
 function scoreInd(ind, words) {
   if (!words.length) return 1;
   const h = hay(ind);
-  let total = 0;
+  let total = 0, missed = 0;
   for (const w of words) {
     // 「金」1文字は「金利」「資金」にも当たるので、言い換え（金価格・gold・金関連の分野）だけで探す
-    const alts = w === "金" ? SYNONYMS[w].map(norm) : [w, ...(SYNONYMS[w] || []).map(norm)];
+    const alts = w === "金" ? SYN.get(w).map(norm) : [w, ...(SYN.get(w) || []).map(norm)];
     let best = 0;
     for (const a of alts) {
       const exact = a === w ? 1 : 0.8;
@@ -89,9 +110,14 @@ function scoreInd(ind, words) {
       else if (h.t.includes(a)) best = Math.max(best, 25 * exact);
       else if (h.o.includes(a)) best = Math.max(best, 15 * exact);
     }
-    if (!best) return 0;
+    if (!best) {
+      // 言葉が2つ以上なら1つまでは外れてもよい（話し言葉の余計な語に強くするため）。外れた分は大きく減点
+      if (words.length < 2 || missed++) return 0;
+      total -= 40; continue;
+    }
     total += best;
   }
+  if (total <= 0) return 0;
   return total - Math.min(ind.n.length, 60) / 10;  // 同点なら短い名前を先に
 }
 
@@ -112,7 +138,7 @@ function search(q, limit = 200) {
   res.sort((a, b) => b[0] - a[0]);
   return {codes, words, items: res.slice(0, limit).map(r => r[1]), total: res.length};
 }
-const keyBoost = (ind, codes) => (codes.length && D.country_key.includes(ind.id) ? 30 : 0) + (ind.c.length > 50 ? 2 : 0);
+const keyBoost = (ind, codes) => (codes.length && D.country_key.includes(ind.id) ? 50 : 0) + (ind.c.length > 50 ? 2 : 0);
 
 // ---------- 表示の補助 ----------
 function fmt(v) {
@@ -498,6 +524,7 @@ const route = {token: 0};
 function router() {
   route.token++;
   destroyCharts();
+  if (Date.now() - toastAt > 1500) $("#toast").hidden = true;  // 音声検索の結果表示は、移動した直後のページにだけ出す
   closeSuggest();
   const h = location.hash.replace(/^#\/?/, "");
   const [path, qs = ""] = h.split("?");
@@ -551,9 +578,9 @@ qInput.addEventListener("keydown", e => {
   else if (e.key === "Enter" && !e.isComposing) {
     e.preventDefault();
     const q = qInput.value.trim();
-    const target = sugActive >= 0 ? sugItems[sugActive].href : q ? `#/all?q=${encodeURIComponent(q)}` : null;
     closeSuggest();
-    if (target) { location.hash = target; qInput.blur(); }
+    if (sugActive >= 0) { location.hash = sugItems[sugActive].href; qInput.blur(); }
+    else if (q) { runQuery(q); qInput.blur(); }
   }
 });
 document.addEventListener("click", e => { if (!e.target.closest(".search")) closeSuggest(); });
@@ -561,6 +588,86 @@ sug.addEventListener("mousedown", e => e.preventDefault());  // クリック前�
 document.addEventListener("keydown", e => {
   if (e.key === "/" && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); qInput.focus(); qInput.select(); }
 });
+
+// ---------- 音声検索 ----------
+// ブラウザの音声認識（Web Speech API）を使う。Chrome・Edge・Safari で動き、Firefox は非対応（ボタンを出さない）。
+// 認識した文字は検索と同じ入口 runQuery() に渡すので、あとで別の入力（Claude との連携など）を足すときもここを使う。
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = $("#mic"), toast = $("#toast");
+
+// 検索の入口。via: "type" | "voice"。音声は一番合う結果をそのまま開き、ほかの候補へのリンクを出す
+function runQuery(q, {via = "type"} = {}) {
+  q = q.trim();
+  if (!q || !D) return;
+  if (via !== "voice") { location.hash = `#/all?q=${encodeURIComponent(q)}`; return; }
+  // テーマ名だけを言ったときはテーマのページへ
+  const theme = themeFor(q);
+  if (theme) { closeSuggest(); qInput.blur(); location.hash = `#/t/${theme}`; showToast(`🎤「${esc(q)}」→ テーマ`); return; }
+  const res = search(q, 5);
+  const all = `#/all?q=${encodeURIComponent(q)}`;
+  let target = all, label = "";
+  if (res.items.length) {
+    const top = res.items[0];
+    target = indLink(top, res.codes.filter(c => hasCountry(top, c)));
+    label = top.n + (res.codes.length ? `（${res.codes.map(cname).join("・")}）` : "");
+  } else if (res.codes.length) {
+    target = `#/c/${res.codes[0]}`; label = cname(res.codes[0]);
+  }
+  closeSuggest(); qInput.blur();
+  location.hash = target;
+  showToast(`🎤「${esc(q)}」${label ? ` → ${esc(label)}` : " の候補が見つかりませんでした"}　<a href="${all}">ほかの候補（${res.total}件）</a>`);
+}
+
+const THEME_WORDS = {recession: ["リセッション", "景気後退", "不況"], gold: ["金", "ゴールド", "金相場"],
+  sp500: ["s&p500", "s&p", "米国株", "アメリカ株"], ai: ["aiバブル", "ai", "ai投資", "人工知能"]};
+function themeFor(q) {
+  const t = cleanQuery(q).replace(/\s+/g, "").replace(/(のテーマ|テーマ)$/, "");
+  return Object.keys(THEME_WORDS).find(k => THEME_WORDS[k].some(w => norm(w).replace(/\s+/g, "") === t));
+}
+
+let toastTimer, toastAt = 0;
+function showToast(html) {
+  toastAt = Date.now();
+  toast.innerHTML = html; toast.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.hidden = true, 8000);
+}
+
+if (SR && micBtn) {
+  micBtn.hidden = false;
+  let rec = null;
+  const stop = () => { rec?.stop(); };
+  micBtn.addEventListener("click", () => {
+    if (rec) return stop();
+    rec = new SR();
+    rec.lang = "ja-JP"; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+    let finalText = "";
+    micBtn.classList.add("on"); micBtn.setAttribute("aria-pressed", "true");
+    qInput.value = ""; qInput.placeholder = "話してください（例: 日本の出生率）";
+    rec.onresult = e => {
+      let interim = "";
+      for (const r of e.results) (r.isFinal ? (finalText = r[0].transcript) : (interim += r[0].transcript));
+      qInput.value = finalText || interim;
+      openSuggest();
+    };
+    rec.onerror = e => {
+      const msg = {"not-allowed": "マイクの使用が許可されていません。ブラウザの設定で許可してください。",
+                   "no-speech": "声が聞き取れませんでした。もう一度どうぞ。", "network": "音声認識に接続できませんでした。"}[e.error];
+      if (msg) showToast(msg);
+    };
+    rec.onend = () => {
+      micBtn.classList.remove("on"); micBtn.setAttribute("aria-pressed", "false");
+      qInput.placeholder = qInput.dataset.ph;
+      rec = null;
+      if (finalText) runQuery(finalText, {via: "voice"});
+    };
+    rec.start();
+  });
+  // M キーでも音声検索（入力欄の外にいるとき）
+  document.addEventListener("keydown", e => {
+    if (e.key.toLowerCase() === "m" && !e.ctrlKey && !e.metaKey && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); micBtn.click(); }
+  });
+}
+qInput.dataset.ph = qInput.placeholder;
 
 // ---------- 起動 ----------
 fetch("index.json").then(r => r.json()).then(d => {
