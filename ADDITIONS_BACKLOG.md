@@ -22,8 +22,8 @@
 | T4b | fed_ebp | リセッション | 超過社債プレミアム(EBP)・GZスプレッド・EBPモデルの景気後退確率（月次1973〜） | FRB ebp_csv.csv | ✅ | リセッションのスレッドからの依頼。PC未テスト |
 | T5 | spf_forecasts | リセッション・S&P | 専門家予測調査（景気後退確率=Anxious Index、GDP・インフレ・金利予測） | フィラデルフィア連銀 SPF | ✅ | 公開・出典明記 |
 | T6 | fed_sep | リセッション・金 | FOMC経済見通し（ドットチャート、成長・失業・金利の中央値） | FRB SEP（FRED経由） | ✅ | fred_themes に統合 |
-| T7 | cbo_projections | 金・マクロ | 米10年財政・経済見通し（債務・金利） | CBO | ⬜ | パブリックドメイン |
-| T8 | gold_demand | 金 | 中央銀行の金保有量（国別）、金ETF保有量 | IMF IFS / WGC / SPDR GLD | ⬜ | WGCは規約要確認。IMFは国別の金準備で代替 |
+| T7 | cbo_projections | 金・マクロ | CBOの10年経済・財政見通し、長期(30年)見通し 600系列 | CBO公式 GitHub(US-CBO/cbo-data) | ✅ | パブリックドメイン。1.6万行 |
+| T8 | gold_reserves | 金 | 各国の公的金準備の価値(USD)と外貨準備に占める金の比率 | 世界銀行WDI（総準備−金除く準備） | ✅ | CC BY 4.0。1.9万行。トン数ではなく時価。ETFは gold_etf |
 | T9 | finra_margin | S&P500 | 信用取引残高（月次） | FINRA | ✅ | ページからxlsxリンクを探す |
 | T10 | ai_funding | AIバブル | AI向け民間投資・新規AI企業数・AI特許 | Stanford AI Index（OWID経由） | ✅ | owid_more に統合 |
 | T11 | commodities | 金 | 月次コモディティ価格（全品目、1960〜） | World Bank Pink Sheet | ✅ | CC BY 4.0 |
@@ -65,3 +65,4 @@
 - 2026-12-09: fed_ebp を作成（リセッションのスレッドの依頼）。PC未テスト。
 - 2026-12-10（深夜）: ユーザー「取れるだけ取って」「金・銀・原油・株価を取れるだけ」を受けて一気に追加: ai_sp500_weight, market_prices, stock_prices, commodities, bis_credit, spf_forecasts, finra_margin, owid_more。sec_ai_capex・fred_themes・market_history(原油日次)を拡張。PCは依然オフラインで未テスト。
 - 2026-12-11: 取得は GitHub Actions（future-data-private の collect-full）で動くようになり、全モジュールの取得を確認。gold_etf はSPDRのCSVがPDFになったためSSGAのNAV履歴に切替（純資産・発行口数・NAV、1.7万行）。OWIDの404チャート6件とFRED無効系列1件を除外。ai_sp500_weightはSTZのみ失敗（499/500社）。
+- 2026-12-12: cbo_projections（1.6万行・600系列）と gold_reserves（1.9万行）を追加、Actionsで取得確認。
