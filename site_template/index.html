@@ -20,26 +20,22 @@
       <a href="#/t/gold" data-nav="t/gold">金</a>
       <a href="#/t/sp500" data-nav="t/sp500">S&amp;P500</a>
       <a href="#/t/ai" data-nav="t/ai">AIバブル</a>
-      <a href="#/c" data-nav="c">国から探す</a>
-      <a href="#/all" data-nav="all">すべてのデータ</a>
+      <a href="#/all" data-nav="all">データ一覧</a>
     </nav>
   </div>
   <div class="hero-text">
     <h1>静かな水の未来予測</h1>
-    <p>動画で使っている人口・経済・市場のデータを、誰でもグラフで見られるようにしています。</p>
   </div>
   <div class="search" role="search">
     <input id="q" type="search" autocomplete="off" spellcheck="false"
-           placeholder="国や指標で検索（例: 日本 出生率 / 金価格 / 失業率）"
+           placeholder="検索（例: 日本 出生率、金価格、失業率）"
            aria-label="国や指標で検索" aria-controls="suggest" aria-expanded="false" aria-autocomplete="list">
-    <kbd class="hint">/</kbd>
     <ul id="suggest" role="listbox" hidden></ul>
   </div>
 </header>
 <main id="view" tabindex="-1"><p class="loading">読み込み中…</p></main>
 <footer>
-  <p><span id="updated"></span> ・ <a href="#/about">データのダウンロード・出典について</a> ・ <a href="https://github.com/akashin0730/future-data">GitHub</a></p>
-  <p class="note">各データの著作権は出典元にあります。利用時は出典を明記してください。</p>
+  <p><span id="updated"></span> ・ <a href="#/about">出典・ダウンロード</a></p>
   <p class="note">このサービスは、政府統計総合窓口(e-Stat)のAPI機能を使用していますが、サービスの内容は国によって保証されたものではありません。</p>
 </footer>
 <script src="app.js"></script>
