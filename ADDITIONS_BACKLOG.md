@@ -43,11 +43,11 @@
 | 3 | un_urbanization | 都市化率予測（2050年まで） | 国連 World Urbanization Prospects | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 4 | unhcr_refugees | 難民・避難民（出身国・受入国） | UNHCR Refugee Data Finder API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 5 | wid_inequality | 上位1%・10%所得/資産シェア | World Inequality Database | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
-| 6 | fao_food | 食料生産・食料価格指数 | FAOSTAT / FAO Food Price Index | ⬜ | |
+| 6 | fao_food | 食料生産・食料価格指数 | FAOSTAT / FAO Food Price Index | ✅ | FAO食料価格指数（月次1990〜、品目別）。CC BY 4.0。約3千行 |
 | 7 | world_happiness | 幸福度スコア | World Happiness Report | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 8 | wipo_patents | 特許出願数 | WIPO IP Statistics | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 9 | unesco_uis | R&D支出・研究者数・就学率 | UNESCO UIS API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
-| 10 | barro_lee_education | 教育年数（将来予測付き） | Barro-Lee / Wittgenstein Centre | ⬜ | |
+| 10 | barro_lee_education | 教育年数（将来予測付き） | Barro-Lee / Wittgenstein Centre | ✅ | ipcc_ssp（Wittgenstein Centre）の平均教育年数で代替（SSP別に2100年まで）。Barro-Leeは2015年で更新停止のため見送り |
 | 11 | wri_aqueduct | 国別水ストレス（2030/2050/2080シナリオ） | WRI Aqueduct 4.0 | ⬜ | CC BY 4.0 |
 | 12 | energy_transition | 再エネ容量・EV販売 | IRENA / IEA Global EV Outlook | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 13 | ai_tech | AI投資・論文数 | Stanford AI Index / OECD.AI | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
@@ -66,3 +66,4 @@
 - 2026-12-10（深夜）: ユーザー「取れるだけ取って」「金・銀・原油・株価を取れるだけ」を受けて一気に追加: ai_sp500_weight, market_prices, stock_prices, commodities, bis_credit, spf_forecasts, finra_margin, owid_more。sec_ai_capex・fred_themes・market_history(原油日次)を拡張。PCは依然オフラインで未テスト。
 - 2026-12-11: 取得は GitHub Actions（future-data-private の collect-full）で動くようになり、全モジュールの取得を確認。gold_etf はSPDRのCSVがPDFになったためSSGAのNAV履歴に切替（純資産・発行口数・NAV、1.7万行）。OWIDの404チャート6件とFRED無効系列1件を除外。ai_sp500_weightはSTZのみ失敗（499/500社）。
 - 2026-12-12: cbo_projections（1.6万行・600系列）と gold_reserves（1.9万行）を追加、Actionsで取得確認。
+- 2026-12-13: fao_food を追加（2,956行）。barro_lee は ipcc_ssp で代替済みとして完了扱い。
