@@ -1,4 +1,5 @@
 ﻿source,indicator,theme,name,url,edition
+worldbank,SP.POP.TOTL,人口,総人口,https://data.worldbank.org/indicator/SP.POP.TOTL,
 imf,NGDP_RPCH,経済,実質GDP成長率(%)（予測含む）,https://www.imf.org/external/datamapper/NGDP_RPCH,
 imf,NGDPD,経済,名目GDP(10億USD)（予測含む）,https://www.imf.org/external/datamapper/NGDPD,
 imf,PPPGDP,経済,"GDP(PPP, 10億国際ドル)（予測含む）",https://www.imf.org/external/datamapper/PPPGDP,

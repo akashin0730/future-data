@@ -3,7 +3,7 @@
 - 概念・テーマ: 14
 - つながり: 13
 - 地図につながっている指標: 37
-- データにある指標: 1608（地図にまだつながっていないものはソース別に下）
+- データにある指標: 1648（地図にまだつながっていないものはソース別に下）
 
 ## 壊れた参照
 
@@ -25,12 +25,15 @@
 | fred_themes | 44 |
 | bis_credit | 41 |
 | ipcc_ssp | 35 |
+| wri_aqueduct | 31 |
 | owid_more | 28 |
 | github_csv | 19 |
 | market_history | 10 |
 | imf | 9 |
 | un_wpp | 9 |
+| fao_food | 8 |
 | fred | 4 |
 | owid | 3 |
 | finra_margin | 3 |
 | gold_reserves | 2 |
+| worldbank | 1 |
