@@ -48,11 +48,11 @@
 | 8 | wipo_patents | 特許出願数 | WIPO IP Statistics | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 9 | unesco_uis | R&D支出・研究者数・就学率 | UNESCO UIS API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 10 | barro_lee_education | 教育年数（将来予測付き） | Barro-Lee / Wittgenstein Centre | ✅ | ipcc_ssp（Wittgenstein Centre）の平均教育年数で代替（SSP別に2100年まで）。Barro-Leeは2015年で更新停止のため見送り |
-| 11 | wri_aqueduct | 国別水ストレス（2030/2050/2080シナリオ） | WRI Aqueduct 4.0 | ⬜ | CC BY 4.0 |
+| 11 | wri_aqueduct | 国別水ストレス（2030/2050/2080シナリオ） | WRI Aqueduct 4.0 | ✅ | WRI Aqueduct 4.0（datahub.io整形版）。現状3リスク＋水ストレス将来予測(2030/50/80×3シナリオ)。CC BY 4.0。1.1万行 |
 | 12 | energy_transition | 再エネ容量・EV販売 | IRENA / IEA Global EV Outlook | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 13 | ai_tech | AI投資・論文数 | Stanford AI Index / OECD.AI | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 14 | commodities | 商品価格（月次） | World Bank Pink Sheet | ✅ | commodities でまとめて対応（OWID/世銀経由） |
-| 15 | google_trends | 検索関心度 | Google Trends | ⬜ | 公式APIなし。テーマ単位の手動取得も検討 |
+| 15 | google_trends | 検索関心度 | Google Trends | ❌ | 公式APIなし。非公式ライブラリ(pytrends)での自動取得はGoogleの規約に抵触しうるため見送り。動画で使うときは trends.google.com で手動確認し画面を出典付きで引用 |
 | 16 | jp_births_monthly | 出生数の月次速報 | 厚労省 人口動態統計速報 / e-Stat | ⬜ | e-StatはESTAT_APP_ID待ち |
 | 17 | jp_land_price | 地価公示 | 国交省 不動産情報ライブラリAPI | ⬜ | APIキー要 |
 | 18 | jp_vacant_houses | 空き家率 | 住宅・土地統計調査（e-Stat） | ⬜ | |
@@ -67,3 +67,4 @@
 - 2026-12-11: 取得は GitHub Actions（future-data-private の collect-full）で動くようになり、全モジュールの取得を確認。gold_etf はSPDRのCSVがPDFになったためSSGAのNAV履歴に切替（純資産・発行口数・NAV、1.7万行）。OWIDの404チャート6件とFRED無効系列1件を除外。ai_sp500_weightはSTZのみ失敗（499/500社）。
 - 2026-12-12: cbo_projections（1.6万行・600系列）と gold_reserves（1.9万行）を追加、Actionsで取得確認。
 - 2026-12-13: fao_food を追加（2,956行）。barro_lee は ipcc_ssp で代替済みとして完了扱い。
+- 2026-12-14: wri_aqueduct を追加（11,312行）。google_trends は規約上見送り。
