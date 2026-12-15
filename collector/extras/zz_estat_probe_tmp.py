@@ -6,7 +6,7 @@ import pandas as pd
 import requests
 
 SOURCE = "zz_estat_probe_tmp"
-Q = [("人口動態統計速報", "00450011"), ("人口動態統計月報", "00450011"), ("空き家", "00200522"), ("空き家率", "00200522")]
+Q = [("出生 月次", "00450011"), ("速報", "00450011"), ("月報", "00450011"), ("住宅数 空き家", "00200522")]
 
 
 def fetch(raw_dir: Path):
@@ -23,4 +23,9 @@ def fetch(raw_dir: Path):
                 print(f"  {t.get('@id')} | {g('SURVEY_DATE')} | {g('CYCLE')} | {g('STATISTICS_NAME')} | {g('TITLE')}"[:220])
         except Exception as e:  # noqa: BLE001
             print(f"!! {word}: {str(e).replace(app, '***')[:200]}")
+    for sid in ["0004021660"]:
+        js = requests.get("https://api.e-stat.go.jp/rest/3.0/app/json/getMetaInfo", params={"appId": app, "statsDataId": sid}, timeout=120).json()
+        for c in js["GET_META_INFO"]["METADATA_INF"]["CLASS_INF"]["CLASS_OBJ"]:
+            it = c.get("CLASS"); it = it if isinstance(it, list) else [it]
+            print(f"  META {sid} {c['@id']} {c.get('@name')} {len(it)}: " + " / ".join(f"{i.get('@code')}:{i.get('@name')}" for i in it[:12])[:400])
     raise RuntimeError("調査用モジュール（データなし）")
