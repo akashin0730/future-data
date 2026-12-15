@@ -53,9 +53,9 @@
 | 13 | ai_tech | AI投資・論文数 | Stanford AI Index / OECD.AI | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 14 | commodities | 商品価格（月次） | World Bank Pink Sheet | ✅ | commodities でまとめて対応（OWID/世銀経由） |
 | 15 | google_trends | 検索関心度 | Google Trends | ❌ | 公式APIなし。非公式ライブラリ(pytrends)での自動取得はGoogleの規約に抵触しうるため見送り。動画で使うときは trends.google.com で手動確認し画面を出典付きで引用 |
-| 16 | jp_births_monthly | 出生数の月次速報 | 厚労省 人口動態統計速報 / e-Stat | ⬜ | e-StatはESTAT_APP_ID待ち |
-| 17 | jp_land_price | 地価公示 | 国交省 不動産情報ライブラリAPI | ⬜ | APIキー要 |
-| 18 | jp_vacant_houses | 空き家率 | 住宅・土地統計調査（e-Stat） | ⬜ | |
+| 16 | jp_births_monthly | 出生数の月次速報 | 厚労省 人口動態統計速報 / e-Stat | ⚠️ | e-Statの検索で月次速報の表が見つからず（年次の出生は estat 0003411595 で取得済み）。厚労省サイトのExcelからの取得を検討 |
+| 17 | jp_land_price | 地価公示 | 国交省 不動産情報ライブラリAPI | ⚠️ | 国交省 不動産情報ライブラリAPIのキー（無料、要申請）が必要。ユーザーの申請待ち |
+| 18 | jp_vacant_houses | 空き家率 | 住宅・土地統計調査（e-Stat） | 🔧 | e-Stat 0004021660（R5住調、空き家の種類別・全国/都道府県/21大都市）を sources.json の estat に追加。次の週次フル取得（月曜）で確認 |
 | 19 | jp_municipal_extinction | 消滅可能性自治体 | 人口戦略会議 2024 / 社人研 地域別推計 | ⬜ | |
 
 ## 作業ログ
@@ -68,3 +68,4 @@
 - 2026-12-12: cbo_projections（1.6万行・600系列）と gold_reserves（1.9万行）を追加、Actionsで取得確認。
 - 2026-12-13: fao_food を追加（2,956行）。barro_lee は ipcc_ssp で代替済みとして完了扱い。
 - 2026-12-14: wri_aqueduct を追加（11,312行）。google_trends は規約上見送り。
+- 2026-12-15: e-Stat表をActions経由で調査。空き家(0004021660)をestatに追加。出生月次は表が見つからず⚠️、地価はAPIキー待ち⚠️。
