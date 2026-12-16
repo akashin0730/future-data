@@ -31,7 +31,7 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     raw = pd.read_excel(io.BytesIO(c), header=None)
     hdr = next(i for i in range(10) if str(raw.iloc[i, 0]).strip() == "コード")
     block = raw.iloc[hdr].ffill()                 # 総数 / 男 / 女 …
-    ages = raw.iloc[hdr + 1].astype(str).str.strip()
+    ages = raw.iloc[hdr + 1].map(lambda x: "" if pd.isna(x) else str(x).strip())
     body = raw.iloc[hdr + 2:].reset_index(drop=True)
     body = body[pd.to_numeric(body[0], errors="coerce").notna()]
 
@@ -39,7 +39,7 @@ def fetch(raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
         return [j for j in range(5, raw.shape[1]) if sex_kw in str(block.iloc[j]) and age_pred(ages.iloc[j])]
 
     def lo(a: str) -> int | None:
-        m = re.match(r"(\d+)", a)
+        m = re.match(r"(\d+)", str(a))
         return int(m.group(1)) if m else None
 
     total = cols("総数", lambda a: a == "計")
