@@ -2,7 +2,7 @@ name: collect-data
 
 on:
   schedule:
-    - cron: "0 21 * * 0"   # 毎週月曜 6:00 JST
+    - cron: "0 21 * * *"   # 毎日 6:00 JST（トップの「今日の示唆」を毎日更新するため）
   workflow_dispatch:
     inputs:
       only:
@@ -48,6 +48,22 @@ jobs:
           if [ -n "$ESTAT_APP_ID" ]; then echo "ESTAT_APP_ID: 登録あり"; else echo "ESTAT_APP_ID: 未登録"; fi
           if [ -n "$FRED_API_KEY" ]; then echo "FRED_API_KEY: 登録あり"; else echo "FRED_API_KEY: 未登録"; fi
           if [ -n "$SEC_USER_AGENT" ]; then echo "SEC_USER_AGENT: 登録あり（@を含む: $(echo "$SEC_USER_AGENT" | grep -q @ && echo はい || echo いいえ)）"; else echo "SEC_USER_AGENT: 未登録"; fi
+
+      - name: 前回の公開データを復元（取得に失敗したソースは前回分を使う）
+        if: ${{ !inputs.only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # collect.py は、今回取れなかったソースの data/tidy/<source>.csv を前回分として引き継ぐ。
+          # Actions の実行環境は毎回まっさらなので、ここで公開Releaseから基本ソースの分だけ戻しておく
+          # （例: 2026-12-14 に世界銀行APIが502を返し、公開データから世界銀行が丸ごと抜けた）
+          mkdir -p data/tidy
+          gh release download data-latest -p tidy.zip -p indicators.csv -D /tmp/prev 2>/dev/null || { echo "前回分なし"; exit 0; }
+          cp /tmp/prev/indicators.csv data/ || true
+          for s in $(python -c "import sys;sys.path.insert(0,'collector');import collect;print(' '.join(collect.FETCHERS))"); do
+            unzip -o -j -q /tmp/prev/tidy.zip "tidy/$s.csv" -d data/tidy 2>/dev/null || true
+          done
+          ls -la data/tidy
 
       - name: 基本データ（collect.py）
         continue-on-error: true

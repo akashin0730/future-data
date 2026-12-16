@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from insights import build as build_insights
+
 HERE = Path(__file__).resolve().parent
 HYPERSCALERS = ["MSFT", "GOOGL", "AMZN", "META", "ORCL"]
 
@@ -295,8 +297,9 @@ def main() -> int:
                     for s in c["series"]:
                         s["id"] = ids.get((s.pop("src"), s.pop("ind")))
             country_key = [ids[k] for k in COUNTRY_KEY if k in ids]
+            insights = build_insights(con, ids, HYPERSCALERS)
     else:
-        country_key = []
+        country_key, insights = [], []
 
     manifests = {}
     for f in ("manifest.json", "manifest_extras.json"):
@@ -311,13 +314,14 @@ def main() -> int:
         "countries": countries,
         "major": [c for c in MAJOR if any(x["code"] == c for x in countries)],
         "country_key": country_key,
+        "insights": insights[:6],
         "inds": inds,
         "manifests": manifests,
     }
     (out / "index.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) / 1e6
     print(f"site: テーマ{len(themes)}件、グラフ{sum(len(t['charts']) for t in themes)}件、"
-          f"指標{len(inds)}件、国・地域{len(countries)}件、合計{size:.1f}MB → {out}")
+          f"示唆{len(insights)}件、指標{len(inds)}件、国・地域{len(countries)}件、合計{size:.1f}MB → {out}")
     return 0
 
 
