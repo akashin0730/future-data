@@ -1,20 +1,17 @@
-"""一時: 社人研 地域別将来推計人口のダウンロードリンク調査（調査後に削除）。"""
-import re
+"""一時: 社人研 suikei_kekka.xlsx の構造調査（調査後に削除）。"""
+import io
+import pandas as pd
 import requests
 SOURCE = "zz_probe_tmp"
-PAGES = ["https://www.ipss.go.jp/pp-shicyoson/j/shicyoson23/3kekka/Municipalities.asp",
-         "https://www.ipss.go.jp/pp-shicyoson/j/shicyoson23/t-page.asp"]
 
 
 def fetch(raw_dir):
-    for u in PAGES:
-        try:
-            r = requests.get(u, headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
-            r.encoding = r.apparent_encoding
-            print(f"### {u} {r.status_code} {len(r.text)}")
-            for m in re.finditer(r'href="([^"]+)"[^>]*>([^<]{0,60})', r.text):
-                if re.search(r"\.(xlsx?|zip|csv)$", m.group(1), re.I) or "asp" in m.group(1):
-                    print(f"  LINK {m.group(1)} | {m.group(2).strip()}")
-        except Exception as e:  # noqa: BLE001
-            print(f"!! {u}: {e}")
+    c = requests.get("https://www.ipss.go.jp/pp-shicyoson/j/shicyoson23/3kekka/suikei_kekka.xlsx",
+                     headers={"User-Agent": "Mozilla/5.0"}, timeout=300).content
+    print("SIZE", len(c))
+    xs = pd.read_excel(io.BytesIO(c), sheet_name=None, header=None, nrows=14)
+    for n, d in xs.items():
+        print(f"### SHEET {n} shape={d.shape}")
+        for i in range(len(d)):
+            print("  ROW", i, " | ".join(str(x) for x in d.iloc[i].tolist()[:16])[:300])
     raise RuntimeError("調査用")
