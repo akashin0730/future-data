@@ -241,8 +241,21 @@ function home() {
       </a>`;
   }).join("");
   view.innerHTML = `
+    ${insightCards(D.insights || [], "今日の示唆")}
     <div class="tiles">${tiles}</div>
     <p class="more-links"><a href="#/all">すべてのデータ（${D.inds.length.toLocaleString()}）</a><a href="#/c">国から探す</a></p>`;
+}
+
+// 公開データから自動で作った「示唆」（build_site.py → insights.py）
+function insightCards(list, heading) {
+  if (!list.length) return "";
+  return `<section class="insights"><h2>${esc(heading)}</h2><div class="ins">${list.map(i => `
+    <a class="insight" href="${esc(i.href)}">
+      <span class="ith">${esc(i.theme)}</span>
+      <b class="ifig">${esc(i.figure)}</b>
+      <span class="itx">${esc(i.title)}</span>
+      <small>${esc(i.label)}</small>
+    </a>`).join("")}</div></section>`;
 }
 
 function themeCounts(items = D.inds) {
@@ -259,6 +272,7 @@ function themePage(key) {
   view.innerHTML = `
     <nav class="crumb"><a href="#/">トップ</a> › ${esc(t.name)}</nav>
     <h2 class="page-h">${esc(t.name)}</h2>
+    ${insightCards((D.insights || []).filter(i => i.theme === t.name), "いまの示唆")}
     <div class="grid">${t.charts.map((c, k) => `
       <article class="card"><h3>${esc(c.title)}</h3>${c.desc ? `<p>${esc(c.desc)}</p>` : ""}
         <div class="canvas"><canvas id="tc${k}"></canvas></div>

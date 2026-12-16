@@ -130,3 +130,14 @@ body.home .hero-text{padding-top:44px}
 body.home #mic{right:26px}body.home #mic svg{width:24px;height:24px}
 #toast{max-width:1088px;margin:10px auto 0;padding:8px 14px;border-radius:8px;background:var(--accent-bg);font-size:.9rem}
 #toast a{margin-left:.5em}
+
+/* 今日の示唆 */
+.insights h2{font-size:1rem;color:var(--muted);font-weight:600;margin:0 0 10px}
+.ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:28px}
+.insight{display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--water);color:var(--fg);box-shadow:var(--shadow)}
+.insight:hover{text-decoration:none;border-color:var(--accent)}
+.ith{font-size:.75rem;color:var(--accent);font-weight:600}
+.ifig{font-size:1.9rem;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--water)}
+.itx{font-size:.98rem;font-weight:500;line-height:1.5}
+.insight small{font-size:.75rem}
+.page-h+.insights{margin-top:10px}
