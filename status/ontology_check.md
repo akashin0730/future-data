@@ -3,7 +3,7 @@
 - 概念・テーマ: 14
 - つながり: 13
 - 地図につながっている指標: 37
-- データにある指標: 1648（地図にまだつながっていないものはソース別に下）
+- データにある指標: 1685（地図にまだつながっていないものはソース別に下）
 
 ## 壊れた参照
 
@@ -18,7 +18,7 @@
 | ソース | 数 |
 |---|---|
 | cbo_projections | 600 |
-| estat | 422 |
+| estat | 429 |
 | sec_ai_capex | 214 |
 | commodities | 71 |
 | spf_forecasts | 57 |
@@ -27,13 +27,14 @@
 | ipcc_ssp | 35 |
 | wri_aqueduct | 31 |
 | owid_more | 28 |
+| worldbank | 27 |
 | github_csv | 19 |
 | market_history | 10 |
 | imf | 9 |
 | un_wpp | 9 |
 | fao_food | 8 |
 | fred | 4 |
+| jp_municipal_projection | 4 |
 | owid | 3 |
 | finra_margin | 3 |
 | gold_reserves | 2 |
-| worldbank | 1 |

@@ -1,9 +1,9 @@
 {
-  "started_at": "2026-12-14T09:25:51.592857+00:00",
+  "started_at": "2026-12-16T16:18:10.943415+00:00",
   "sources": {
     "worldbank": {
-      "status": "error",
-      "error": "HTTP 502: https://api.worldbank.org/v2/country/all/indicator/SP.POP.GROW"
+      "status": "ok",
+      "rows": 285993
     },
     "imf": {
       "status": "ok",
@@ -15,7 +15,7 @@
     },
     "fred": {
       "status": "ok",
-      "rows": 58037
+      "rows": 58047
     },
     "owid": {
       "status": "ok",
@@ -27,9 +27,9 @@
     },
     "estat": {
       "status": "ok",
-      "rows": 120561
+      "rows": 121044
     }
   },
-  "total_rows": 1425361,
-  "finished_at": "2026-12-14T09:26:59.507820+00:00"
+  "total_rows": 1711847,
+  "finished_at": "2026-12-16T16:31:11.722634+00:00"
 }
