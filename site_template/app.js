@@ -274,6 +274,7 @@ function themePage(key) {
     <h2 class="page-h">${esc(t.name)}</h2>
     ${insightCards((D.insights || []).filter(i => i.theme === t.name), "いまの示唆")}
     ${key === "gold" && D.gold ? goldDeep(D.gold) : ""}
+    ${D.deep && D.deep[key] ? deepView(D.deep[key]) : ""}
     <div class="grid">${t.charts.map((c, k) => `
       <article class="card"><h3>${esc(c.title)}</h3>${c.desc ? `<p>${esc(c.desc)}</p>` : ""}
         <div class="canvas"><canvas id="tc${k}"></canvas></div>
@@ -342,6 +343,30 @@ function goldDeep(G) {
     <p class="sub">米国の公的金保有（8,133トン）の時価 ÷ M2（${up.m2}兆ドル、${esc(up.m2_asof)}）。過去の天井と同じ比率になる金価格。${up.target_year}年はM2が過去10年の平均（年${up.cagr}%）で増えた場合。</p>
     <div class="tw"><table class="gt"><tr><th>物差し</th><th>保有金÷M2</th><th>いまのM2で</th><th>${up.target_year}年なら</th></tr>${ups}</table></div>` : ""}
     <p class="note">ここの数字は動画の材料で、売買の助言ではありません。月平均は世界銀行 Pink Sheet、金利・ドル・M2・CPIは FRED。報道ベースの数字は collector/notes/gold_outlook.json で手動更新。</p>
+  </section>`;
+}
+
+// リセッション・S&P500・AIの掘り下げ（build_site.py → theme_deep.py）。どのテーマも同じ形のブロックで描く
+function deepView(T) {
+  const th = cols => `<tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>`;
+  const block = b => {
+    if (b.t === "kpis") return `<div class="gks">${b.items.map(([a, v, c]) =>
+      `<div class="gk"><small>${esc(a)}</small><b>${esc(v)}</b><span>${esc(c || "")}</span></div>`).join("")}</div>`;
+    if (b.t === "table") return `${b.title ? `<h3>${esc(b.title)}</h3>` : ""}
+      <div class="tw"><table class="gt">${th(b.cols)}${b.rows.map((r, k) =>
+        `<tr${(b.hl || []).includes(k) ? ' class="now"' : ""}>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>
+      ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}`;
+    if (b.t === "signals") return `<div class="tw"><table class="gt sig">${th(["", "サイン", "いま", "点灯の条件", "過去の実績"])}${b.items.map(x =>
+      `<tr><td><span class="dot${x.on ? " on warn" : ""}">${x.on ? "点灯" : "消灯"}</span></td><td>${esc(x.name)}</td>
+       <td>${esc(x.value)}<br><small>${esc(x.asof)}</small></td><td>${esc(x.rule)}</td><td><small>${esc(x.track || "―")}</small></td></tr>`).join("")}</table></div>`;
+    if (b.t === "p") return `<p class="note">${esc(b.text)}</p>`;
+    if (b.t === "links") return `<p class="links">${b.items.map(([id, t]) => `<a href="#/d/${id}">${esc(t)}</a>`).join(" ")}</p>`;
+    return "";
+  };
+  return `<section class="deep">
+    <p class="q">問い: <b>${esc(T.q)}</b> <small>${esc(T.lit)}</small></p>
+    ${T.sections.map(s => `<h2>${esc(s.h)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}${s.blocks.map(block).join("")}`).join("")}
+    <p class="note">${esc(T.note)}</p>
   </section>`;
 }
 

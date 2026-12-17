@@ -238,16 +238,48 @@ def gold_insight(con, ids, gold):
     return it
 
 
-def build(con, ids, hyperscalers, gold=None) -> list[dict]:
+def deep_recession_insight(r):
+    """リセッション：サインの数を過去の景気後退の直前と比べ、確率を並べる（theme_deep.py の結果を使う）。"""
+    s = r["summary"]
+    probs = "・".join(f"{n.split('（')[0]}{v:.0f}%" for n, v in s["probs"][:3])
+    before = f"（過去の景気後退の半年前は平均{s['before_avg']}個）" if s.get("before_avg") is not None else ""
+    title = f"景気後退のサインは{s['n']}個中{s['lit']}個点灯{before}。12か月の景気後退確率は{probs}"
+    return {"theme": "リセッション", "title": title, "figure": f"{s['lit']}/{s['n']}", "label": "点灯しているサイン",
+            "href": "#/t/recession", "score": 65 + s["lit"] * 5, "asof": ""}
+
+
+def deep_sp500_insight(r):
+    s = r["summary"]
+    if not s.get("near_n"):
+        return None
+    title = (f"S&P500のCAPEは{s['cape']}倍で1881年以降の{s['cape_rank']}。同じくらい割高だった{s['near_n']}か月は、"
+             f"その後10年の実質リターンが中央値{s['near_med']:+.1f}%/年、{s['near_neg']}%がマイナス")
+    return {"theme": "S&P500", "title": title, "figure": s["cape_rank"], "label": f"CAPE {s['cape']}倍・崩れのサイン{s['lit']}/{s['n']}",
+            "href": "#/t/sp500", "score": 80, "asof": ""}
+
+
+def deep_ai_insight(r):
+    s = r["summary"]
+    prev = f"（1年前{s['ratio_prev']}%）" if s.get("ratio_prev") is not None else ""
+    gdp = (f"。IT投資のGDP比{s['share']}%は2000年のITバブル期の最高{s['share00']}%を上回る"
+           if s.get("share") and s.get("share00") and s["share"] > s["share00"] else "")
+    title = f"米大手5社の設備投資は1年で{s['capex4'] * 10:,}億ドル（前年比{s['capex_yoy']:+}%）。稼いだ現金の{s['ratio']}%を投資に回す{prev}{gdp}"
+    return {"theme": "AIバブル", "title": title, "figure": f"{s['ratio']}%", "label": f"設備投資÷営業CF（{s['q']}まで1年）",
+            "href": "#/t/ai", "score": 70 + min(20, max(0, s["ratio"] - 70) / 2), "asof": s["q"]}
+
+
+def build(con, ids, hyperscalers, gold=None, deep=None) -> list[dict]:
+    deep = deep or {}
     makers = [
-        lambda: rank_insight(con, ids, "S&P500", "market_history", "sp500_cape", "S&P500のシラーPER（CAPE）", "倍", "1881年"),
+        (lambda: deep_sp500_insight(deep["sp500"])) if "sp500" in deep else
+        (lambda: rank_insight(con, ids, "S&P500", "market_history", "sp500_cape", "S&P500のシラーPER（CAPE）", "倍", "1881年")),
         lambda: gold_insight(con, ids, gold),
         lambda: rank_insight(con, ids, "金", "fred_themes", "DFII10", "米10年実質金利", "%", "2003年", high_is="高い", digits=2),
+        (lambda: deep_recession_insight(deep["recession"])) if "recession" in deep else (lambda: recprob_insight(con, ids)),
         lambda: curve_insight(con, ids),
         lambda: sahm_insight(con, ids),
-        lambda: recprob_insight(con, ids),
-        lambda: capex_insight(con, ids, hyperscalers),
-        lambda: high_insight(con, ids, "S&P500", "market_history", "sp500_price", "S&P500", ""),
+        (lambda: deep_ai_insight(deep["ai"])) if "ai" in deep else (lambda: capex_insight(con, ids, hyperscalers)),
+        (lambda: None) if "sp500" in deep else (lambda: high_insight(con, ids, "S&P500", "market_history", "sp500_price", "S&P500", "")),
         lambda: rank_insight(con, ids, "リセッション", "fred", "UNRATE", "米失業率", "%", "1948年", high_is="高い"),
         lambda: japan_insight(con, ids),
     ]
