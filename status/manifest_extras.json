@@ -3,95 +3,102 @@
     "status": "ok",
     "rows": 256291,
     "indicators": 42,
-    "at": "2026-12-17T01:42:12.232698+00:00"
+    "at": "2026-12-17T05:11:18.592630+00:00"
   },
   "cbo_projections": {
-    "status": "error",
-    "error": "403 Client Error: rate limit exceeded for url: https://api.github.com/repos/US-CBO/cbo-data/git/trees/main?recursive=1",
-    "at": "2026-12-17T01:42:12.294062+00:00"
+    "status": "ok",
+    "rows": 15995,
+    "indicators": 600,
+    "at": "2026-12-17T05:11:19.998909+00:00"
   },
   "commodities": {
     "status": "ok",
     "rows": 50587,
     "indicators": 71,
-    "at": "2026-12-17T01:42:13.128251+00:00"
+    "at": "2026-12-17T05:11:20.739963+00:00"
   },
   "fao_food": {
     "status": "ok",
     "rows": 2956,
     "indicators": 8,
-    "at": "2026-12-17T01:42:14.323030+00:00"
+    "at": "2026-12-17T05:11:21.605003+00:00"
   },
   "fed_ebp": {
     "status": "ok",
     "rows": 1941,
     "indicators": 3,
-    "at": "2026-12-17T01:42:14.560802+00:00"
+    "at": "2026-12-17T05:11:21.802181+00:00"
   },
   "finra_margin": {
     "status": "ok",
     "rows": 920,
     "indicators": 3,
-    "at": "2026-12-17T01:42:14.985725+00:00"
+    "at": "2026-12-17T05:11:22.232265+00:00"
   },
   "fred_themes": {
     "status": "ok",
-    "rows": 166806,
-    "indicators": 78,
-    "at": "2026-12-17T01:42:43.007092+00:00"
+    "rows": 168999,
+    "indicators": 81,
+    "at": "2026-12-17T05:11:49.943089+00:00"
   },
   "gold_reserves": {
     "status": "ok",
     "rows": 19014,
     "indicators": 2,
-    "at": "2026-12-17T01:42:43.899752+00:00"
+    "at": "2026-12-17T05:11:50.433405+00:00"
   },
   "ipcc_ssp": {
     "status": "ok",
     "rows": 236610,
     "indicators": 35,
-    "at": "2026-12-17T01:42:50.951800+00:00"
+    "at": "2026-12-17T05:11:56.980257+00:00"
   },
   "jp_municipal_projection": {
     "status": "ok",
     "rows": 54628,
     "indicators": 4,
-    "at": "2026-12-17T01:42:56.737891+00:00"
+    "at": "2026-12-17T05:12:02.797976+00:00"
   },
   "market_history": {
     "status": "ok",
-    "rows": 35762,
+    "rows": 35772,
     "indicators": 11,
-    "at": "2026-12-17T01:42:57.540751+00:00"
+    "at": "2026-12-17T05:12:03.570151+00:00"
   },
   "nyfed_recession": {
     "status": "ok",
     "rows": 884,
     "indicators": 1,
-    "at": "2026-12-17T01:42:59.149807+00:00"
+    "at": "2026-12-17T05:12:04.721336+00:00"
   },
   "owid_more": {
     "status": "ok",
     "rows": 211107,
     "indicators": 28,
-    "at": "2026-12-17T01:43:17.970641+00:00"
+    "at": "2026-12-17T05:12:17.669566+00:00"
   },
   "sec_ai_capex": {
     "status": "ok",
     "rows": 11808,
     "indicators": 214,
-    "at": "2026-12-17T01:43:32.352220+00:00"
+    "at": "2026-12-17T05:12:28.480264+00:00"
+  },
+  "sec_bdc": {
+    "status": "ok",
+    "rows": 5710,
+    "indicators": 332,
+    "at": "2026-12-17T05:15:36.781153+00:00"
   },
   "spf_forecasts": {
     "status": "ok",
     "rows": 9338,
     "indicators": 58,
-    "at": "2026-12-17T01:43:35.865611+00:00"
+    "at": "2026-12-17T05:15:39.056631+00:00"
   },
   "wri_aqueduct": {
     "status": "ok",
     "rows": 10828,
     "indicators": 31,
-    "at": "2026-12-17T01:43:36.469576+00:00"
+    "at": "2026-12-17T05:15:39.872458+00:00"
   }
 }
