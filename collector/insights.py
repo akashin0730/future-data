@@ -222,10 +222,26 @@ def japan_insight(con, ids):
                  ("un_wpp", "TPopulation1July"), 50, str(now_year), ["JPN"])
 
 
-def build(con, ids, hyperscalers) -> list[dict]:
+def gold_insight(con, ids, gold):
+    """金：最高値からの下落を、過去の大調整・下値の目安・買い時のサインと並べて出す（gold_deep.py の結果を使う）。"""
+    if not gold or not gold.get("downside"):
+        return high_insight(con, ids, "金", "commodities", "wb_gold", "金価格", "ドル")
+    n, d, sig = gold["now"], gold["downside"], gold["signals"]
+    if n["dd"] > -5:
+        return high_insight(con, ids, "金", "commodities", "wb_gold", "金価格", "ドル")
+    lit = sum(1 for x in sig if x["on"])
+    title = (f"金は{n['peak_at']}の最高値{n['peak']:,}ドルから{n['dd']:.0f}%。過去{d['n']}回の大調整は"
+             f"{d['max_dd']:.0f}〜{d['min_dd']:.0f}%で、同じ深さなら{d['hi']:,}〜{d['lo']:,}ドル。買い時のサインは{len(sig)}つ中{lit}つ点灯")
+    it = _item("金", title, f"{n['dd']:.0f}%", f"金価格 {n['price']:,}ドル（{n['asof']}、月平均）", ids, ("commodities", "wb_gold"),
+               45 + min(40, -n["dd"]), n["asof"])
+    it["href"] = "#/t/gold"
+    return it
+
+
+def build(con, ids, hyperscalers, gold=None) -> list[dict]:
     makers = [
         lambda: rank_insight(con, ids, "S&P500", "market_history", "sp500_cape", "S&P500のシラーPER（CAPE）", "倍", "1881年"),
-        lambda: high_insight(con, ids, "金", "commodities", "wb_gold", "金価格", "ドル"),
+        lambda: gold_insight(con, ids, gold),
         lambda: rank_insight(con, ids, "金", "fred_themes", "DFII10", "米10年実質金利", "%", "2003年", high_is="高い", digits=2),
         lambda: curve_insight(con, ids),
         lambda: sahm_insight(con, ids),

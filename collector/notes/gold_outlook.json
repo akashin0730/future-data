@@ -1,0 +1,26 @@
+{
+  "_about": "金ページに出す報道ベースの数字（手で更新）。公開データでは取れない日次の価格・金融機関の予想・WGCのシナリオ。更新したら asof を変える",
+  "asof": "2026-12-16",
+  "spot": {"price": 3696, "silver": 42.6, "date": "2026-12-15", "intraday_peak": 5600, "intraday_peak_date": "2026-01-29",
+           "recent_low": 3426, "recent_low_date": "2026-11-25", "silver_peak": 121.6,
+           "src": "https://www.kitco.com/news/off-the-wire/2026-12-15/gold-gains-1-us-yields-ease-ahead-inflation-data"},
+  "drivers": [
+    "FRBが12月に0.25%利上げ（4.00〜4.25%）。セントルイス連銀総裁は「春まで利上げが必要」と発言",
+    "11月の米PPIは前年比5.7%、コアCPIは2.9%。インフレ再燃で利上げ観測が続く",
+    "11月の金ETFは16億ドルの流出（年初来はなお約400億ドルの流入）",
+    "中央銀行の金購入は1〜9月で675トン（前年比+6%）と、下落局面でも高水準"
+  ],
+  "forecasts": [
+    {"who": "Morgan Stanley", "target": "約5,250ドル", "when": "2027年末", "note": "2027年の一押しコモディティ", "src": "https://discoveryalert.com/analysis/gold-silver-outlook-december-2026/"},
+    {"who": "UBS", "target": "5,000ドル（幅3,500〜6,000）", "when": "2027年末", "note": "2026年末4,250ドル。銀は2027年末90ドル", "src": "https://www.fxleaders.com/news/2026/12/15/gold-price-forecast-godman-sachs-ubs-predict-xau-surge-in-2027-silver-at-90-as-buyers-await-a-turn/"},
+    {"who": "Standard Chartered", "target": "4,000→4,500ドル", "when": "3か月後→12か月後", "note": "緩やかな回復", "src": "https://discoveryalert.com/analysis/gold-silver-outlook-december-2026/"},
+    {"who": "Goldman Sachs", "target": "約4,150ドル", "when": "2026年", "note": "金利上昇を理由に下方修正", "src": "https://discoveryalert.com/analysis/gold-silver-outlook-december-2026/"}
+  ],
+  "wgc_scenarios": [
+    {"name": "弱気（金利・ドル高が続く）", "lo": -15, "hi": -10},
+    {"name": "基本（レンジ）", "lo": -5, "hi": 5},
+    {"name": "強気（景気悪化・金融ストレス）", "lo": 10, "hi": 20}
+  ],
+  "wgc_src": "https://www.kitco.com/news/article/2026-12-10/macro-will-drive-gold-prices-2027-central-banks-china-and-india-will-play",
+  "sensitivity": "WGCの目安: 米10年債+0.5%で金−10%、ドル+2%で−3%、中銀購入+50トンで+3%、地政学リスク指数+50で+10%"
+}
