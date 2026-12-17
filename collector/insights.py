@@ -268,6 +268,27 @@ def deep_ai_insight(r):
             "href": "#/t/ai", "score": 70 + min(20, max(0, s["ratio"] - 70) / 2), "asof": s["q"]}
 
 
+def deep_pc_insight(r):
+    s = r["summary"]
+    if not s.get("n_funds"):
+        return None
+    title = (f"個人向けプライベートクレジット（非上場BDC）の解約請求は直近の中央値{s['rq_med']}%。"
+             f"{s['n_funds']}本中{s['partial']}本が請求の全額に応じられていない")
+    return {"theme": "プライベートクレジット", "title": title, "figure": f"{s['rq_med']}%", "label": "解約請求の中央値（発行済口数比）",
+            "href": "#/t/private_credit", "score": 55 + min(30, s["rq_med"] * 3), "asof": ""}
+
+
+def deep_pop_insight(r):
+    s = r["summary"]
+    if not s.get("births") or not s.get("births_un"):
+        return None
+    gap = (1 - s["births"] / s["births_un"]) * 100
+    title = (f"日本の出生数は{s['births_year']}年に{s['births'] / 1e4:.1f}万人で、国連の推計（{s['births_un'] / 1e4:.1f}万人）を{gap:.0f}%下回る。"
+             f"国連は下げ止まりを前提にしているが、過去5年のペース（年{s['cagr']}%）が続くと2040年は{s['b2040'] / 1e4:.0f}万人")
+    return {"theme": "人口", "title": title, "figure": f"−{gap:.0f}%", "label": "出生数：実績と国連推計の差",
+            "href": "#/t/population", "score": round(60 + min(30, gap * 2), 1), "asof": str(s["births_year"])}
+
+
 def build(con, ids, hyperscalers, gold=None, deep=None) -> list[dict]:
     deep = deep or {}
     makers = [
@@ -281,7 +302,8 @@ def build(con, ids, hyperscalers, gold=None, deep=None) -> list[dict]:
         (lambda: deep_ai_insight(deep["ai"])) if "ai" in deep else (lambda: capex_insight(con, ids, hyperscalers)),
         (lambda: None) if "sp500" in deep else (lambda: high_insight(con, ids, "S&P500", "market_history", "sp500_price", "S&P500", "")),
         lambda: rank_insight(con, ids, "リセッション", "fred", "UNRATE", "米失業率", "%", "1948年", high_is="高い"),
-        lambda: japan_insight(con, ids),
+        (lambda: deep_pop_insight(deep["population"])) if "population" in deep else (lambda: japan_insight(con, ids)),
+        (lambda: deep_pc_insight(deep["private_credit"])) if "private_credit" in deep else (lambda: None),
     ]
     out = []
     for f in makers:

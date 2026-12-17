@@ -715,7 +715,8 @@ function runQuery(q, {via = "type"} = {}) {
 }
 
 const THEME_WORDS = {recession: ["リセッション", "景気後退", "不況"], gold: ["金", "ゴールド", "金相場"],
-  sp500: ["s&p500", "s&p", "米国株", "アメリカ株"], ai: ["aiバブル", "ai", "ai投資", "人工知能"]};
+  sp500: ["s&p500", "s&p", "米国株", "アメリカ株"], ai: ["aiバブル", "ai", "ai投資", "人工知能"],
+  private_credit: ["プライベートクレジット", "プライベート・クレジット", "bdc", "私募クレジット"], population: ["人口", "人口減少", "少子化"]};
 function themeFor(q) {
   const t = cleanQuery(q).replace(/\s+/g, "").replace(/(のテーマ|テーマ)$/, "");
   return Object.keys(THEME_WORDS).find(k => THEME_WORDS[k].some(w => norm(w).replace(/\s+/g, "") === t));

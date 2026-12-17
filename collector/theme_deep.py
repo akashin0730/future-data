@@ -44,7 +44,8 @@ def rank_txt(s: pd.Series, v: float | None = None) -> str:
 
 
 def quarterly(s: pd.Series) -> pd.Series:
-    return s.resample("QE").last().dropna() if len(s) else s
+    """四半期ごとの最後の値。日付は実際の観測日のまま（四半期末にずらさない）。"""
+    return s.dropna().groupby(s.dropna().index.to_period("Q")).tail(1) if len(s) else s
 
 
 def rec_starts(con) -> list[pd.Timestamp]:
@@ -660,9 +661,340 @@ def ai(con, ids, hyperscalers) -> dict | None:
                         "lit": lit, "n": len(sigs)}}
 
 
+# ---------- プライベートクレジット ----------
+NON_TRADED = ["BCRED", "OCIC", "OTIC", "ADS", "HLEND", "ASIF", "KFIT", "GCRED", "OSCF", "NHPIF"]
+LISTED = ["ARCC", "OBDC", "BXSL", "FSK", "MAIN", "GBDC", "HTGC", "PSEC", "OCSL", "TSLX", "GSBD", "NMFC",
+          "MSDL", "BBDC", "CGBD", "MFIC", "PFLT", "TCPC", "SLRC", "CSWC", "TRIN", "OTF", "KBDC", "BCSF"]
+
+
+def bdc(con, t, item) -> pd.Series:
+    return load(con, "sec_bdc", f"{t}_{item}")
+
+
+def _yoy(s: pd.Series, months=12):
+    """直近値と、おおむね1年前（months か月前に一番近い値）の比。"""
+    if len(s) < 2:
+        return None
+    t0 = s.index[-1] - pd.DateOffset(months=months)
+    prev = s[s.index <= t0 + pd.DateOffset(days=45)]
+    return s.iloc[-1] / prev.iloc[-1] - 1 if len(prev) and prev.iloc[-1] else None
+
+
+def private_credit(con, ids) -> dict | None:
+    starts = rec_starts(con)
+    # 非上場BDC：解約請求と応じた割合
+    nt_rows, rounds = [], []
+    for t in NON_TRADED:
+        rq, fl = bdc(con, t, "tender_request_pct"), bdc(con, t, "tender_fill_pct")
+        nav, de = bdc(con, t, "nav_ps"), bdc(con, t, "debt_to_equity")
+        if rq.empty and nav.empty:
+            continue
+        for d, v in rq.items():
+            rounds.append({"t": t, "q": d.to_period("Q"), "rq": v, "fl": fl.get(d)})
+        last_rq = rq.iloc[-1] if len(rq) else None
+        prev = rq.iloc[-2] if len(rq) > 1 else None
+        y = rq[rq.index <= rq.index[-1] - pd.DateOffset(months=11)] if len(rq) else rq
+        ny = _yoy(nav)
+        de_ch = de.iloc[-1] - de[de.index <= de.index[-1] - pd.DateOffset(months=11)].iloc[-1] \
+            if len(de) > 4 and len(de[de.index <= de.index[-1] - pd.DateOffset(months=11)]) else None
+        nt_rows.append([t, ym(rq.index[-1]) if len(rq) else "―", _f(last_rq, 1, "%"), _f(fl.iloc[-1] if len(fl) else None, 0, "%"),
+                        _f(prev, 1, "%"), _f(y.iloc[-1] if len(y) else None, 1, "%"),
+                        _f(ny * 100 if ny is not None else None, 1, "%", sign=True),
+                        _f(de.iloc[-1] if len(de) else None, 2, "倍") + (f"（1年で{de_ch:+.2f}）" if de_ch is not None else "")])
+    rd = pd.DataFrame(rounds)
+    trend, last_q = [], None
+    if not rd.empty:
+        g = rd.groupby("q")
+        for q, x in list(g)[-8:]:
+            trend.append([str(q), f"{len(x)}本", _f(x["rq"].median(), 1, "%"), _f(x["rq"].max(), 1, "%"),
+                          f"{(x['fl'].dropna() < 99.5).sum()}本 / {x['fl'].notna().sum()}本"])
+        last_q = list(g)[-1][1]
+        # 直近四半期で報告が少なすぎるときは前の四半期も使う
+        if len(last_q) < 3 and len(g) > 1:
+            last_q = pd.concat([list(g)[-2][1], last_q]).drop_duplicates("t", keep="last")
+
+    # 上場BDC：評価損と借入
+    li_rows, fvc_now, fvc_2020, nav_y = [], [], [], []
+    for t in LISTED:
+        fv, nav, de = bdc(con, t, "fv_to_cost"), bdc(con, t, "nav_ps"), bdc(con, t, "debt_to_equity")
+        if fv.empty:
+            continue
+        fvc_now.append(fv.iloc[-1])
+        x20 = fv[(fv.index.year == 2020)]
+        if len(x20):
+            fvc_2020.append(x20.min())
+        ny = _yoy(nav)
+        if ny is not None:
+            nav_y.append(ny * 100)
+        fy = fv.iloc[-1] - fv[fv.index <= fv.index[-1] - pd.DateOffset(months=11)].iloc[-1] \
+            if len(fv[fv.index <= fv.index[-1] - pd.DateOffset(months=11)]) else None
+        li_rows.append([t, _f(fv.iloc[-1], 3, "倍"), _f(fy, 3, sign=True), _f(ny * 100 if ny is not None else None, 1, "%", sign=True),
+                        _f(de.iloc[-1] if len(de) else None, 2, "倍"), ym(fv.index[-1])])
+    li_rows.sort(key=lambda r: r[1])
+
+    # 信用全体（FRED・FRB）
+    credit, sigs = [], []
+
+    def crow(name, s, d=2, unit="%", higher_bad=True):
+        if len(s) < 20:
+            return
+        pk08 = s[(s.index.year >= 2008) & (s.index.year <= 2009)]
+        pk20 = s[(s.index.year == 2020)]
+        f = max if higher_bad else min
+        credit.append([name, _f(s.iloc[-1], d, unit), rank_txt(s), _f(f(pk08) if len(pk08) else None, d, unit),
+                       _f(f(pk20) if len(pk20) else None, d, unit), ym(s.index[-1])])
+    eb = monthly(load(con, "fed_ebp", "fed_ebp"))
+    gz = monthly(load(con, "fed_ebp", "fed_gz_spread"))
+    crow("社債スプレッド（GZ）", gz, 2, "%pt")
+    crow("社債の超過プレミアム（EBP）", eb, 2, "%pt")
+    dl = quarterly(load(con, "fred_themes", "DRBLACBS"))
+    crow("銀行の企業向け融資の延滞率", dl)
+    sl = quarterly(load(con, "fred_themes", "DRTSCILM"))
+    crow("融資基準を厳しくした銀行の割合（超）", sl, 0, "%")
+    lev = load(con, "fred_themes", "NFCILEVERAGE").resample("ME").mean().dropna()
+    crow("金融環境のレバレッジ部分（NFCI）", lev, 2, "")
+    nb = monthly(load(con, "fred_themes", "LNFACBW027SBOG"))
+    nb_txt = None
+    if len(nb) > 24:
+        y = (nb.iloc[-1] / nb.iloc[-13] - 1) * 100
+        y3 = ((nb.iloc[-1] / nb.iloc[-37]) ** (1 / 3) - 1) * 100 if len(nb) > 37 else None
+        nb_txt = (f"銀行のノンバンク向け融資は{nb.iloc[-1] / 1000:,.0f}億ドル（{ym(nb.index[-1])}）で、1年で{y:+.0f}%"
+                  + (f"、過去3年は年{y3:+.0f}%で増えてきた。" if y3 is not None else "。")
+                  + "プライベートクレジットの資金の一部は銀行からの借入で、問題が銀行に跳ね返る経路になる。")
+    if len(eb):
+        sigs.append(sig_item("社債の超過プレミアム（EBP）", eb, eb >= 0.5, f"{eb.iloc[-1]:+.2f}%pt", "0.5%pt以上", starts, "景気後退"))
+    if len(dl) > 8:
+        ch = dl.diff(4)
+        dlm = (ch >= 0.3).where(ch.notna()).resample("ME").ffill()
+        sigs.append(sig_item("企業向け融資の延滞率（1年の変化）", dl, dlm, f"{dl.iloc[-1]:.2f}%（1年で{ch.iloc[-1]:+.2f}pt）",
+                             "1年で+0.3pt以上", starts, "景気後退"))
+    if len(sl):
+        slm = sl.resample("ME").ffill()
+        sigs.append(sig_item("銀行の融資基準（SLOOS）", slm, slm >= 20, f"厳格化超 {sl.iloc[-1]:+.0f}%", "20%以上", starts, "景気後退"))
+    sigs = [x for x in sigs if x]
+    # BDC のサイン（歴史が短いので実績は出さない）
+    if last_q is not None and len(last_q):
+        med = last_q["rq"].median()
+        sigs.insert(0, {"name": "非上場BDCの解約請求（直近の中央値）", "value": f"{med:.1f}%（{len(last_q)}本）",
+                        "rule": "5%以上（多くのファンドが四半期に応じる上限）", "on": bool(med >= 5), "asof": str(last_q["q"].max()), "track": "2022年以降のみで実績なし"})
+        fl = last_q["fl"].dropna()
+        if len(fl):
+            sigs.insert(1, {"name": "請求の全額に応じられないファンド", "value": f"{(fl < 99.5).sum()}本 / {len(fl)}本",
+                            "rule": "半分以上が一部しか応じない（解約の行列）", "on": bool((fl < 99.5).mean() >= 0.5), "asof": str(last_q["q"].max()),
+                            "track": "2022年以降のみで実績なし"})
+    if fvc_now:
+        m = float(np.median(fvc_now))
+        sigs.append({"name": "上場BDCの投資の時価÷原価（中央値）", "value": f"{m:.3f}倍", "rule": "0.97未満（評価損の積み上がり）",
+                     "on": bool(m < 0.97), "asof": "", "track": f"2020年の最悪は中央値{np.median(fvc_2020):.3f}倍" if fvc_2020 else ""})
+    if nav_y:
+        m = float(np.median(nav_y))
+        sigs.append({"name": "上場BDCの1口NAV（1年の変化の中央値）", "value": f"{m:+.1f}%", "rule": "−3%以下（損失が純資産を削る）",
+                     "on": bool(m <= -3), "asof": "", "track": ""})
+    lit = sum(1 for x in sigs if x["on"])
+
+    kp = []
+    if last_q is not None and len(last_q):
+        kp.append(["解約請求（非上場BDC・直近）", f"中央値{last_q['rq'].median():.1f}%", f"最大{last_q['rq'].max():.1f}%・{len(last_q)}本・{last_q['q'].max()}"])
+        fl = last_q["fl"].dropna()
+        if len(fl):
+            kp.append(["請求に応じた割合", f"中央値{fl.median():.0f}%", f"全額に応じられないのは{(fl < 99.5).sum()}本/{len(fl)}本"])
+    if fvc_now:
+        kp.append(["上場BDCの時価÷原価", f"{np.median(fvc_now):.3f}倍", f"{len(fvc_now)}社の中央値・1倍割れ{sum(v < 1 for v in fvc_now)}社"
+                   + (f"・2020年の最悪{np.median(fvc_2020):.3f}倍" if fvc_2020 else "")])
+    if len(eb):
+        kp.append(["社債の超過プレミアム", f"{eb.iloc[-1]:+.2f}%pt", f"{rank_txt(eb)}・0.5超で信用収縮のサイン"])
+    kp.append(["点灯しているサイン", f"{lit} / {len(sigs)}", "下の一覧"])
+
+    sections = [
+        sec("いまの位置", "解約（出口）と、中身の傷み（評価損・借入）と、信用市場全体の3つに分けて測る。", {"t": "kpis", "items": kp}),
+        sec("非上場BDCの解約", "富裕層向けの融資ファンド（非上場BDC）は四半期ごとに解約を受け付け、多くは発行済口数の5%までしか応じない。"
+            "請求が5%を超えると「全額は戻らない」状態になる。SECの公開買付け報告から自動で読み取り。",
+            {"t": "table", "cols": ["ファンド", "直近の締切", "解約請求", "応じた割合", "前回の請求", "1年前の請求", "1口NAV 1年の変化", "借入÷純資産"],
+             "rows": nt_rows} if nt_rows else None,
+            {"t": "table", "title": "四半期ごとの推移（報告のあったファンド）", "cols": ["四半期", "報告", "請求の中央値", "請求の最大", "全額に応じられない"],
+             "rows": trend, "hl": [len(trend) - 1]} if trend else None) if nt_rows else
+        sec("非上場BDCの解約", "BDCのデータ（sec_bdc）がまだ取得されていません。収集に加わると自動で表示されます。"),
+        sec("中身の傷み（上場BDC）", "上場BDCは決算で投資の時価と原価を出す。時価÷原価が1を下回るほど評価損が積み上がっている。値の小さい順。",
+            {"t": "table", "cols": ["会社", "時価÷原価", "1年の変化", "1口NAV 1年の変化", "借入÷純資産", "時点"], "rows": li_rows}) if li_rows else None,
+        sec("信用市場全体と、過去の信用不安との比較", "プライベートクレジットの問題が信用市場全体に広がっているか。2008〜09年（金融危機）と2020年（コロナ）の最悪値と並べる。",
+            {"t": "table", "cols": ["", "いま", "過去の中で", "2008〜09年の最悪", "2020年の最悪", "時点"], "rows": credit},
+            {"t": "p", "text": nb_txt} if nb_txt else None),
+        sec("サイン一覧", f"{len(sigs)}個中{lit}個が点灯。BDCのデータは2022年以降しかないので、BDCのサインは過去の実績を出していない。",
+            {"t": "signals", "items": strip(sigs)},
+            link_block(ids, [(("sec_bdc", "BCRED_tender_request_pct"), "BCREDの解約請求"), (("fed_ebp", "fed_ebp"), "EBP"),
+                             (("fred_themes", "DRBLACBS"), "企業向け融資延滞率"), (("fred_themes", "LNFACBW027SBOG"), "ノンバンク向け融資")])),
+    ]
+    if not nt_rows and not li_rows and not credit:
+        return None
+    return {"q": "プライベートクレジットの解約殺到は、金融危機の入口なのか", "lit": f"サイン{len(sigs)}個中{lit}個点灯",
+            "sections": [x for x in sections if x],
+            "note": DISCLAIMER + " BDCの数字は SEC の決算（XBRL）と公開買付け報告。Cliffwater（インターバル・ファンド）とノンアクルーアル比率は定型の報告がなく入っていない。",
+            "summary": {"rq_med": round(float(last_q["rq"].median()), 1) if last_q is not None and len(last_q) else None,
+                        "n_funds": int(len(last_q)) if last_q is not None else 0,
+                        "partial": int((last_q["fl"].dropna() < 99.5).sum()) if last_q is not None and len(last_q) else None,
+                        "fvc": round(float(np.median(fvc_now)), 3) if fvc_now else None, "lit": lit, "n": len(sigs)}}
+
+
+# ---------- 人口 ----------
+def wpp(con, ind, cc="JPN") -> pd.Series:
+    s = load(con, "un_wpp", ind, cc)
+    s.index = s.index.year
+    return s
+
+
+def population(con, ids) -> dict | None:
+    pop = wpp(con, "TPopulation1July") * 1000
+    if len(pop) < 100:
+        return None
+    this = pd.Timestamp.today().year
+    births_un = wpp(con, "Births") * 1000
+    tfr_un = wpp(con, "TFR")
+    b = load(con, "estat", "0003411561:00110", "JPN")
+    b.index = b.index.year
+    tfr = load(con, "estat", "0003411561:00300", "JPN")
+    tfr.index = tfr.index.year
+    deaths = load(con, "estat", "0003411561:00150", "JPN")
+    deaths.index = deaths.index.year
+
+    # 出生数：国連の推計と実績
+    brow, b_p = [], None
+    if len(b) > 10:
+        for y in range(b.index[-1] - 5, b.index[-1] + 1):
+            if y in b.index and y in births_un.index:
+                brow.append([str(y), f"{b[y] / 1e4:.1f}万人", f"{births_un[y] / 1e4:.1f}万人", _f((b[y] / births_un[y] - 1) * 100, 1, "%", sign=True),
+                             _f(tfr.get(y), 2), _f(tfr_un.get(y), 2)])
+        y1 = b.index[-1]
+        cagr = (b.iloc[-1] / b[y1 - 5]) ** (1 / 5) - 1
+        proj = [[str(y), f"{b.iloc[-1] * (1 + cagr) ** (y - y1) / 1e4:.1f}万人", f"{births_un.get(y, np.nan) / 1e4:.1f}万人"] for y in (2030, 2035, 2040, 2050)]
+        b_p = (f"国連の推計（中位）は、日本の出生数がこの先{births_un[y1 + 1] / 1e4:.0f}万人前後で下げ止まり、2040年に{births_un[2040] / 1e4:.0f}万人へ戻ると仮定している。"
+               f"実際の{y1}年は{b.iloc[-1] / 1e4:.1f}万人で、すでに{(1 - b.iloc[-1] / births_un[y1]) * 100:.0f}%下回る。"
+               f"過去5年の減り方（年{cagr * 100:.1f}%）が続くと、下の表のとおり推計との差は広がっていく。")
+    else:
+        proj = []
+
+    # 将来の人口
+    milestones = []
+    for th in (1.2e8, 1.1e8, 1e8, 9e7, 8e7, 7e7):
+        x = pop[(pop.index > 2008) & (pop < th)]
+        if len(x) and pop[pop.index <= this].iloc[-1] >= th:
+            milestones.append([f"{th / 1e8:.1f}億人を割る" if th >= 1e8 else f"{th / 1e4:,.0f}万人を割る", f"{x.index[0]}年", f"あと{x.index[0] - this}年"])
+    now_pop = pop[pop.index <= this].iloc[-1]
+    fut = []
+    for y in (2030, 2050, 2070, 2100):
+        if y in pop.index:
+            fut.append([f"{y}年", f"{pop[y] / 1e8:.2f}億人", _f((pop[y] / now_pop - 1) * 100, 0, "%", sign=True)])
+    ssp = []
+    for k, name in (("SSP1", "持続可能"), ("SSP2", "中道"), ("SSP3", "分断"), ("SSP4", "格差"), ("SSP5", "高成長")):
+        s = load(con, "ipcc_ssp", f"{k}_pop", "JPN")
+        o = load(con, "ipcc_ssp", f"{k}_odr", "JPN")
+        if len(s):
+            s.index = s.index.year
+            o.index = o.index.year
+            ssp.append([f"{k}（{name}）", _f(s.get(2050, np.nan) / 1e5, 2, "億人"), _f(s.get(2100, np.nan) / 1e5, 2, "億人"),
+                        _f(o.get(2050), 2)])
+
+    # 世界と比べる
+    df = pd.read_sql("select country_code cc, date, value from observations where source='un_wpp' and indicator in ('TPopulation1July') "
+                     "and date in (?, ?)", con, params=[str(this), "2050"])
+    tf = pd.read_sql("select country_code cc, value from observations where source='un_wpp' and indicator='TFR' and date=?", con, params=[str(this)])
+    names = dict(con.execute("select country_code, max(country_name) from observations where source='un_wpp' group by country_code").fetchall())
+    import json as _json
+    from pathlib import Path as _P
+    ja = _json.loads((_P(__file__).resolve().parent / "countries_ja.json").read_text(encoding="utf-8"))
+    world = []
+    if not df.empty:
+        w = df.dropna(subset=["cc"]).pivot_table(index="cc", columns="date", values="value", aggfunc="last").dropna()
+        w = w[w.index.str.fullmatch(r"[A-Z]{3}") & w.index.isin(list(ja))]
+        w = w[w[str(this)] >= 10000]  # 1,000万人以上
+        w["chg"] = (w["2050"] / w[str(this)] - 1) * 100
+        tfm = tf.set_index("cc")["value"]
+        for cc, r in w.sort_values("chg").head(10).iterrows():
+            world.append([ja.get(cc, names.get(cc, cc)), f"{r[str(this)] / 1e5:.2f}億人", _f(r['chg'], 0, "%", sign=True), _f(tfm.get(cc), 2)])
+        jp_rank = int((w["chg"] < w.loc["JPN", "chg"]).sum()) + 1 if "JPN" in w.index else None
+        world_p = (f"人口1,000万人以上の{len(w)}か国で、{this}〜2050年の減り方は日本が{jp_rank}番目に大きい。" if jp_rank else None)
+    else:
+        world_p = None
+    peaks = []
+    for cc in ("JPN", "KOR", "CHN", "ITA", "DEU", "THA", "USA", "IND", "WLD"):
+        s = wpp(con, "TPopulation1July", "World" if cc == "WLD" else cc)
+        if len(s) < 100:
+            continue
+        pk = int(s.idxmax())
+        peaks.append([ja.get(cc, "世界" if cc == "WLD" else cc), f"{pk}年" + ("（過ぎた）" if pk <= this else ""), f"{s.max() / 1e5:.2f}億人",
+                      _f((s.get(2100, np.nan) / s.max() - 1) * 100, 0, "%", sign=True)])
+
+    # 地方：市区町村の将来推計（社人研 令和5年推計）
+    muni = pd.read_sql("select country_code cc, country_name n, indicator i, date, value from observations "
+                       "where source='jp_municipal_projection' and date in ('2020-10-01', '2050-10-01')", con)
+    local, worst, local_p = [], [], None
+    if not muni.empty:
+        muni = muni[~muni["cc"].str.endswith("000") & ~muni["n"].str.contains(r"市.+区$")]
+        pv = muni.pivot_table(index=["cc", "n"], columns=["i", "date"], values="value")
+        p20, p50 = pv[("jp_pop_total", "2020-10-01")], pv[("jp_pop_total", "2050-10-01")]
+        chg = (p50 / p20 - 1) * 100
+        women = pv[("jp_women_20_39_chg_pct", "2050-10-01")]
+        old = pv[("jp_pop_65plus_pct", "2050-10-01")]
+        n = len(chg.dropna())
+        local = [["市区町村の数（政令市は市全体で1つ）", f"{n}"],
+                 ["2050年に人口が2020年より減る", f"{(chg < 0).sum()}（{(chg < 0).mean() * 100:.0f}%）"],
+                 ["3割以上減る", f"{(chg <= -30).sum()}（{(chg <= -30).mean() * 100:.0f}%）"],
+                 ["半分以下になる", f"{(chg <= -50).sum()}（{(chg <= -50).mean() * 100:.0f}%）"],
+                 ["20〜39歳の女性が半分以下（消滅可能性の基準）", f"{(women <= -50).sum()}（{(women <= -50).mean() * 100:.0f}%）"],
+                 ["65歳以上が人口の半分を超える", f"{(old >= 50).sum()}（{(old >= 50).mean() * 100:.0f}%）"]]
+        for (cc, nm), v in chg.sort_values().head(10).items():
+            worst.append([nm, f"{p20[(cc, nm)]:,.0f}人", f"{p50[(cc, nm)]:,.0f}人", _f(v, 0, "%", sign=True), _f(old.get((cc, nm)), 0, "%")])
+        tot20, tot50 = p20.sum(), p50.sum()
+        local_p = f"全国では2020→2050年に{(tot50 / tot20 - 1) * 100:+.0f}%。人口が増えるのは{(chg > 0).sum()}市区町村だけ。"
+
+    # いまの位置
+    kp = [["日本の人口（国連推計）", f"{now_pop / 1e8:.2f}億人", f"{this}年・ピークの{pop.idxmax()}年から{(now_pop / pop.max() - 1) * 100:+.1f}%"]]
+    if len(b):
+        kp.append(["出生数", f"{b.iloc[-1] / 1e4:.1f}万人", f"{b.index[-1]}年・前年比{(b.iloc[-1] / b.iloc[-2] - 1) * 100:+.1f}%・"
+                   f"ピーク{b.max() / 1e4:.0f}万人（{b.idxmax()}年）"])
+    if len(tfr):
+        kp.append(["合計特殊出生率", _f(tfr.iloc[-1], 2), f"{tfr.index[-1]}年・人口が保たれる水準は約2.07"])
+    if len(deaths) and len(b):
+        y = min(deaths.index[-1], b.index[-1])
+        kp.append(["自然減（死亡−出生）", f"{(deaths[y] - b[y]) / 1e4:.0f}万人", f"{y}年・政令市1つ分ほどの人口が1年で減る"])
+    med = wpp(con, "MedianAgePop")
+    if len(med):
+        kp.append(["年齢の中央値", f"{med.get(this, np.nan):.1f}歳", f"2050年は{med.get(2050, np.nan):.1f}歳（国連推計）"])
+
+    sections = [
+        sec("いまの位置", "国連の世界人口推計（2024年版、中位）と、厚生労働省の人口動態統計（e-Stat）。", {"t": "kpis", "items": kp}),
+        sec("出生数は推計より速く減っている", "将来の人口を決める出生数を、国連の推計と実績で比べる。",
+            {"t": "table", "cols": ["年", "実績", "国連の推計", "推計との差", "出生率（実績）", "出生率（国連）"], "rows": brow},
+            {"t": "p", "text": b_p} if b_p else None,
+            {"t": "table", "title": "減り方が続いた場合と国連の推計", "cols": ["年", "過去5年のペースが続くと", "国連の推計"], "rows": proj} if proj else None) if brow else None,
+        sec("この先の人口", "国連推計（中位）の節目と、IPCCの5つの社会シナリオ（SSP）。SSPの人口は移民や教育の前提が違う。",
+            {"t": "table", "title": "節目の年（国連推計・中位）", "cols": ["節目", "年", ""], "rows": milestones} if milestones else None,
+            {"t": "table", "cols": ["年", "人口（国連・中位）", f"{this}年から"], "rows": fut},
+            {"t": "table", "title": "シナリオ別（IPCC SSP）", "cols": ["シナリオ", "2050年", "2100年", "2050年の高齢者÷現役（65歳以上÷15〜64歳）"], "rows": ssp} if ssp else None,
+            {"t": "p", "text": "国連の推計は出生数の下げ止まりを前提にしているので、上の出生数の差がこのまま続けば、節目はここより早く来る。"} if b_p else None),
+        sec("世界と比べる", f"{this}〜2050年に人口が最も減る国（人口1,000万人以上）と、主な国の人口のピーク。",
+            {"t": "table", "cols": ["国", f"{this}年の人口", "2050年までの増減", "出生率"], "rows": world} if world else None,
+            {"t": "p", "text": world_p} if world_p else None,
+            {"t": "table", "title": "人口のピーク", "cols": ["", "ピークの年", "ピークの人口", "2100年はピークから"], "rows": peaks} if peaks else None),
+        sec("地方はどうなるか", "国立社会保障・人口問題研究所の市区町村別推計（令和5年推計、2020→2050年）。",
+            {"t": "table", "cols": ["", "数"], "rows": local} if local else None,
+            {"t": "p", "text": local_p} if local_p else None,
+            {"t": "table", "title": "減り方が大きい市区町村", "cols": ["市区町村", "2020年", "2050年", "増減", "2050年の65歳以上"], "rows": worst} if worst else None,
+            link_block(ids, [(("jp_municipal_projection", "jp_pop_total"), "市区町村の将来人口"),
+                             (("jp_municipal_projection", "jp_women_20_39_chg_pct"), "20〜39歳女性の増減")])) if local else None,
+    ]
+    return {"q": "日本の人口はこの先どうなるのか", "lit": "", "sections": [x for x in sections if x],
+            "note": "国連の推計は2024年版（中位）。出生数・出生率の実績は人口動態統計（確定数）。推計は前提しだいで大きく変わる。",
+            "summary": {"births": int(b.iloc[-1]) if len(b) else None, "births_year": int(b.index[-1]) if len(b) else None,
+                        "births_un": int(births_un[b.index[-1]]) if len(b) and b.index[-1] in births_un.index else None,
+                        "cagr": round(float(cagr * 100), 1) if len(b) > 10 else None,
+                        "b2040": int(b.iloc[-1] * (1 + cagr) ** (2040 - b.index[-1])) if len(b) > 10 else None,
+                        "un2040": int(births_un.get(2040, 0))}}
+
+
 def build(con, ids, hyperscalers) -> dict:
     out = {}
-    for key, f in (("recession", lambda: recession(con, ids)), ("sp500", lambda: sp500(con, ids)), ("ai", lambda: ai(con, ids, hyperscalers))):
+    for key, f in (("recession", lambda: recession(con, ids)), ("sp500", lambda: sp500(con, ids)), ("ai", lambda: ai(con, ids, hyperscalers)),
+                   ("private_credit", lambda: private_credit(con, ids)), ("population", lambda: population(con, ids))):
         try:
             r = f()
         except Exception as e:  # noqa: BLE001  1テーマの失敗でサイトを止めない
