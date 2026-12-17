@@ -672,12 +672,16 @@ def bdc(con, t, item) -> pd.Series:
 
 
 def _yoy(s: pd.Series, months=12):
-    """直近値と、おおむね1年前（months か月前に一番近い値）の比。"""
+    """直近値と、おおむね1年前（months か月前に一番近い値）の比。
+    1年で半分以下・2倍以上は決算の単位違い（口数の分割など）の読み取りミスとみなして出さない。"""
     if len(s) < 2:
         return None
     t0 = s.index[-1] - pd.DateOffset(months=months)
     prev = s[s.index <= t0 + pd.DateOffset(days=45)]
-    return s.iloc[-1] / prev.iloc[-1] - 1 if len(prev) and prev.iloc[-1] else None
+    if not len(prev) or not prev.iloc[-1]:
+        return None
+    r = s.iloc[-1] / prev.iloc[-1] - 1
+    return r if -0.5 < r < 1 else None
 
 
 def private_credit(con, ids) -> dict | None:
@@ -706,7 +710,7 @@ def private_credit(con, ids) -> dict | None:
     if not rd.empty:
         g = rd.groupby("q")
         for q, x in list(g)[-8:]:
-            trend.append([str(q), f"{len(x)}本", _f(x["rq"].median(), 1, "%"), _f(x["rq"].max(), 1, "%"),
+            trend.append([str(q) + ("（集計途中）" if len(x) < 3 else ""), f"{len(x)}本", _f(x["rq"].median(), 1, "%"), _f(x["rq"].max(), 1, "%"),
                           f"{(x['fl'].dropna() < 99.5).sum()}本 / {x['fl'].notna().sum()}本"])
         last_q = list(g)[-1][1]
         # 直近四半期で報告が少なすぎるときは前の四半期も使う
@@ -772,15 +776,19 @@ def private_credit(con, ids) -> dict | None:
         slm = sl.resample("ME").ffill()
         sigs.append(sig_item("銀行の融資基準（SLOOS）", slm, slm >= 20, f"厳格化超 {sl.iloc[-1]:+.0f}%", "20%以上", starts, "景気後退"))
     sigs = [x for x in sigs if x]
+    q_lab = ""
+    if last_q is not None and len(last_q):
+        q0, q1 = last_q["q"].min(), last_q["q"].max()
+        q_lab = str(q1) if q0 == q1 else f"{q0}〜{q1}の直近回"
     # BDC のサイン（歴史が短いので実績は出さない）
     if last_q is not None and len(last_q):
         med = last_q["rq"].median()
         sigs.insert(0, {"name": "非上場BDCの解約請求（直近の中央値）", "value": f"{med:.1f}%（{len(last_q)}本）",
-                        "rule": "5%以上（多くのファンドが四半期に応じる上限）", "on": bool(med >= 5), "asof": str(last_q["q"].max()), "track": "2022年以降のみで実績なし"})
+                        "rule": "5%以上（多くのファンドが四半期に応じる上限）", "on": bool(med >= 5), "asof": q_lab, "track": "2022年以降のみで実績なし"})
         fl = last_q["fl"].dropna()
         if len(fl):
             sigs.insert(1, {"name": "請求の全額に応じられないファンド", "value": f"{(fl < 99.5).sum()}本 / {len(fl)}本",
-                            "rule": "半分以上が一部しか応じない（解約の行列）", "on": bool((fl < 99.5).mean() >= 0.5), "asof": str(last_q["q"].max()),
+                            "rule": "半分以上が一部しか応じない（解約の行列）", "on": bool((fl < 99.5).mean() >= 0.5), "asof": q_lab,
                             "track": "2022年以降のみで実績なし"})
     if fvc_now:
         m = float(np.median(fvc_now))
@@ -794,7 +802,7 @@ def private_credit(con, ids) -> dict | None:
 
     kp = []
     if last_q is not None and len(last_q):
-        kp.append(["解約請求（非上場BDC・直近）", f"中央値{last_q['rq'].median():.1f}%", f"最大{last_q['rq'].max():.1f}%・{len(last_q)}本・{last_q['q'].max()}"])
+        kp.append(["解約請求（非上場BDC・直近）", f"中央値{last_q['rq'].median():.1f}%", f"最大{last_q['rq'].max():.1f}%・{len(last_q)}本・{q_lab}"])
         fl = last_q["fl"].dropna()
         if len(fl):
             kp.append(["請求に応じた割合", f"中央値{fl.median():.0f}%", f"全額に応じられないのは{(fl < 99.5).sum()}本/{len(fl)}本"])
