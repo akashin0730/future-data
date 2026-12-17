@@ -155,3 +155,5 @@ body.home #mic{right:26px}body.home #mic svg{width:24px;height:24px}
 .deep .note{font-size:.82rem}.src{font-size:.78rem;margin-left:.3em}
 .deep{margin-bottom:28px}
 @media (max-width:640px){.gks{grid-template-columns:1fr 1fr}.gk b{font-size:1.2rem}.gt{min-width:560px}}
+.dot.warn{background:#c0563f;border-color:#c0563f}
+.deep .q{margin:.2em 0 .6em;font-size:1rem}.deep .q small{color:var(--accent);margin-left:.5em}

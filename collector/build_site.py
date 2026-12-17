@@ -24,6 +24,7 @@ from gold_deep import build as build_gold
 from insights import build as build_insights
 from insights import load as load_src
 from insights import monthly
+from theme_deep import build as build_deep
 
 HERE = Path(__file__).resolve().parent
 HYPERSCALERS = ["MSFT", "GOOGL", "AMZN", "META", "ORCL"]
@@ -329,9 +330,10 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001  金の掘り下げが失敗してもサイトは作る
                 print(f"  金の掘り下げの作成に失敗: {e}")
                 gold = None
-            insights = build_insights(con, ids, HYPERSCALERS, gold)
+            deep = build_deep(con, ids, HYPERSCALERS)
+            insights = build_insights(con, ids, HYPERSCALERS, gold, deep)
     else:
-        country_key, insights, gold = [], [], None
+        country_key, insights, gold, deep = [], [], None, {}
 
     manifests = {}
     for f in ("manifest.json", "manifest_extras.json"):
@@ -348,6 +350,7 @@ def main() -> int:
         "country_key": country_key,
         "insights": insights[:6],
         "gold": gold,
+        "deep": deep,
         "inds": inds,
         "manifests": manifests,
     }
