@@ -273,6 +273,7 @@ function themePage(key) {
     <nav class="crumb"><a href="#/">トップ</a> › ${esc(t.name)}</nav>
     <h2 class="page-h">${esc(t.name)}</h2>
     ${insightCards((D.insights || []).filter(i => i.theme === t.name), "いまの示唆")}
+    ${key === "gold" && D.gold ? goldDeep(D.gold) : ""}
     <div class="grid">${t.charts.map((c, k) => `
       <article class="card"><h3>${esc(c.title)}</h3>${c.desc ? `<p>${esc(c.desc)}</p>` : ""}
         <div class="canvas"><canvas id="tc${k}"></canvas></div>
@@ -286,6 +287,62 @@ function themePage(key) {
     drawChart($(`#tc${k}`), c.series, kind, {recessions: true});
   });
   listWithFilter($("#rf"), $("#rl"), related);
+}
+
+// 金の掘り下げ（build_site.py → gold_deep.py）。問い「いつが買い時か」「長期でどこまで上がるか」に数字で答える材料
+function goldDeep(G) {
+  const n = G.now, N = G.notes || {}, sp = N.spot || {}, d = G.downside, up = G.upside;
+  const yen = v => v == null ? "―" : `${Number(v).toLocaleString()}ドル`;
+  const pct = v => v == null ? "―" : `${v > 0 ? "+" : ""}${v}%`;
+  const link = (id, text) => id ? `<a href="#/d/${id}">${esc(text)}</a>` : esc(text);
+  const src = (u, t = "出典") => u ? ` <a class="src" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : "";
+  const span = m => m == null ? "―" : m < 24 ? `${m}か月` : `${Math.floor(m / 12)}年${m % 12 ? `${m % 12}か月` : ""}`;
+  const lit = G.signals.filter(x => x.on).length;
+  const kpis = [
+    ["金（月平均）", yen(n.price), `${n.asof}・最高値 ${yen(n.peak)}（${n.peak_at}）`],
+    ["最高値から", pct(n.dd), `1年前比 ${pct(n.yoy)}`],
+    ["銀の最高値から", pct(n.silver_dd), `銀 ${n.silver}ドル（${n.silver_peak_at}が最高値）`],
+    ["金銀比価", n.gs != null ? `${n.gs}倍` : "―", `金の最高値時は${n.gs_at_peak ?? "―"}倍`],
+    ["1980年の天井（いまのドル）", yen(n.real_1980), "月平均675ドルを物価調整"],
+  ].map(([a, b, c]) => `<div class="gk"><small>${esc(a)}</small><b>${esc(b)}</b><span>${esc(c)}</span></div>`).join("");
+  const spot = sp.price ? `<p class="note">日々の値（報道ベース）: ${esc(sp.date)} の金は${yen(sp.price)}、銀は${sp.silver}ドル。
+    ${esc(sp.intraday_peak_date)} の日中最高値 約${yen(sp.intraday_peak)} から${pct(Math.round((sp.price / sp.intraday_peak - 1) * 1000) / 10)}、
+    ${esc(sp.recent_low_date)} に${yen(sp.recent_low)}まで下げた。${src(sp.src)}</p>` : "";
+  const eps = G.episodes.map(e => `<tr${e.ongoing ? ' class="now"' : ""}><td>${esc(e.peak)}〜${e.ongoing ? "（今回）" : ""}</td>
+    <td>${yen(e.peak_v)} → ${yen(e.trough_v)}</td><td>${e.dd}%</td><td>${span(e.to_trough)}${e.ongoing ? "（途中）" : ""}</td>
+    <td>${span(e.recover)}</td><td>${e.if_now ? yen(e.if_now) : "―"}</td></tr>`).join("");
+  const wgc = (N.wgc_scenarios || []).map(x => `<tr><td>${esc(x.name)}</td><td>${pct(x.lo)}〜${pct(x.hi)}</td><td>${yen(x.lo_price)}〜${yen(x.hi_price)}</td></tr>`).join("");
+  const sig = G.signals.map(x => `<tr><td><span class="dot${x.on ? " on" : ""}">${x.on ? "点灯" : "まだ"}</span></td>
+    <td>${esc(x.name)}</td><td>${esc(x.value)}<br><small>${esc(x.asof)}</small></td><td>${esc(x.rule)}</td></tr>`).join("");
+  const fc = (N.forecasts || []).map(f => `<tr><td>${esc(f.who)}</td><td>${esc(f.target)}</td><td>${esc(f.when)}</td><td>${esc(f.note)}${src(f.src)}</td></tr>`).join("");
+  const ups = up ? up.rows.map(r => `<tr${r.name === "いま" ? ' class="now"' : ""}><td>${esc(r.name)}${r.when ? `<br><small>${esc(r.when)}</small>` : ""}</td>
+    <td>${r.cov}%</td><td>${yen(r.price)}</td><td>${r.future != null ? yen(r.future) : "―"}</td></tr>`).join("") : "";
+  return `<section class="deep">
+    <h2>いまの位置</h2>
+    <div class="gks">${kpis}</div>${spot}
+
+    <h2>まだ下がるのか</h2>
+    ${N.drivers ? `<p class="sub">下げている理由（${esc(N.asof)}時点の報道）</p><ul class="drv">${N.drivers.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <h3>過去の大調整と比べる（月平均・30%以上の下落）</h3>
+    <div class="tw"><table class="gt"><tr><th>局面</th><th>高値→安値</th><th>下落率</th><th>底まで</th><th>高値を取り戻すまで</th><th>同じ深さを今回に当てると</th></tr>${eps}</table></div>
+    ${d ? `<p class="note">過去${d.n}回の大調整は${d.max_dd}〜${d.min_dd}%。今回の最高値${yen(n.peak)}に当てはめると、下値の目安は${yen(d.hi)}（浅い場合）〜${yen(d.lo)}（1980年型）。今回はいま${n.dd}%。</p>` : ""}
+    ${wgc ? `<h3>WGC（ワールド・ゴールド・カウンシル）の2027年シナリオ</h3>
+    <div class="tw"><table class="gt"><tr><th>シナリオ</th><th>変化率</th><th>${yen(sp.price)}に当てると</th></tr>${wgc}</table></div>
+    <p class="note">${esc(N.sensitivity || "")}${src(N.wgc_src)}</p>` : ""}
+
+    <h2>買い時のサイン <small>${G.signals.length}つ中${lit}つ点灯</small></h2>
+    <p class="sub">過去の底入れでは「金利が上がらなくなる」「ドルが下がる」「価格が平均線を取り戻す」がそろってきた。公開データから毎週自動で判定。</p>
+    <div class="tw"><table class="gt sig"><tr><th></th><th>指標</th><th>いま</th><th>点灯の条件</th></tr>${sig}</table></div>
+    <p class="links">${link(G.links.ff, "政策金利")} ${link(G.links.ry, "10年実質金利")} ${link(G.links.dx, "ドル指数")} ${link(G.links.silver, "銀価格")}</p>
+
+    <h2>長期でどこまで上がるか</h2>
+    ${fc ? `<h3>金融機関の予想（${esc(N.asof)}時点の報道）</h3>
+    <div class="tw"><table class="gt"><tr><th>機関</th><th>予想</th><th>時期</th><th>備考</th></tr>${fc}</table></div>` : ""}
+    ${up ? `<h3>米国の保有金がマネーをどれだけ裏付けるか</h3>
+    <p class="sub">米国の公的金保有（8,133トン）の時価 ÷ M2（${up.m2}兆ドル、${esc(up.m2_asof)}）。過去の天井と同じ比率になる金価格。${up.target_year}年はM2が過去10年の平均（年${up.cagr}%）で増えた場合。</p>
+    <div class="tw"><table class="gt"><tr><th>物差し</th><th>保有金÷M2</th><th>いまのM2で</th><th>${up.target_year}年なら</th></tr>${ups}</table></div>` : ""}
+    <p class="note">ここの数字は動画の材料で、売買の助言ではありません。月平均は世界銀行 Pink Sheet、金利・ドル・M2・CPIは FRED。報道ベースの数字は collector/notes/gold_outlook.json で手動更新。</p>
+  </section>`;
 }
 
 function listWithFilter(input, ul, items, codes = [], first = 20) {
