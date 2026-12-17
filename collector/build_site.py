@@ -29,7 +29,7 @@ from theme_deep import build as build_deep
 HERE = Path(__file__).resolve().parent
 HYPERSCALERS = ["MSFT", "GOOGL", "AMZN", "META", "ORCL"]
 
-# 動画で扱う4テーマ。related は指標一覧の theme のうち、このテーマの「関連データ」に並べるもの
+# 動画で扱うテーマ。related は指標一覧の theme のうち、このテーマの「関連データ」に並べるもの
 THEMES = [
     {"key": "recession", "name": "リセッション", "lead": "次の景気後退はいつ来るのか",
      "related": ["リセッション", "米国経済", "信用・バブル", "金融市場", "予測値・見通し"]},
@@ -39,6 +39,10 @@ THEMES = [
      "related": ["株式・バリュエーション"]},
     {"key": "ai", "name": "AIバブル", "lead": "AI投資は持続するのか",
      "related": ["AI・テック投資", "技術・産業"]},
+    {"key": "private_credit", "name": "プライベートクレジット", "lead": "解約殺到は金融危機の入口か",
+     "related": ["信用・バブル"]},
+    {"key": "population", "name": "人口", "lead": "日本の人口はこの先どうなるのか",
+     "related": ["日本・人口", "人口", "日本・地域", "日本・都道府県", "将来シナリオ"]},
 ]
 
 # (テーマkey, グラフ名, 説明, [(source, indicator, 凡例[, 倍率])], 開始年)。各テーマの最初のグラフの最初の線をトップの「いまの数値」に使う
@@ -50,6 +54,18 @@ CHARTS = [
     ("recession", "サーム・ルール指標", "0.5を超えると景気後退入りのサインとされる。",
      [("fred_themes", "SAHMREALTIME", "サーム・ルール")], 1960),
     ("recession", "米失業率", "", [("fred", "UNRATE", "失業率(%)")], 1948),
+    ("private_credit", "個人向けプライベートクレジットの解約請求（発行済口数比%）",
+     "非上場BDC（富裕層向けの融資ファンド）が四半期ごとに受けた解約請求。多くは5%までしか応じない。SECの公開買付け報告から自動で読み取り。",
+     [("sec_bdc", "BCRED_tender_request_pct", "Blackstone BCRED"), ("sec_bdc", "OCIC_tender_request_pct", "Blue Owl OCIC"),
+      ("sec_bdc", "ADS_tender_request_pct", "Apollo ADS"), ("sec_bdc", "ASIF_tender_request_pct", "Ares ASIF")], 2022),
+    ("private_credit", "社債のスプレッドと超過プレミアム（EBP）", "信用不安が広がると上がる。EBPが0.5%ptを超えると、その後の景気後退が増える（FRB）。灰色は景気後退期。",
+     [("fed_ebp", "fed_gz_spread", "GZスプレッド(%pt)"), ("fed_ebp", "fed_ebp", "EBP(%pt)")], 1973),
+    ("private_credit", "銀行の企業向け融資の延滞率", "", [("fred_themes", "DRBLACBS", "延滞率(%)")], 1987),
+    ("population", "日本の出生数：実績と国連の推計", "実績は人口動態統計（e-Stat）、推計は国連 世界人口推計2024（中位）。国連は75万人前後で下げ止まると仮定している。",
+     [("estat", "0003411561:00110@JPN", "実績(人)"), ("un_wpp", "Births@JPN", "国連の推計(人)", 1000)], 1990),
+    ("population", "日本の人口（2100年まで、国連推計・中位）", "", [("un_wpp", "TPopulation1July@JPN", "総人口(人)", 1000)], 1950),
+    ("population", "合計特殊出生率：日本・韓国・中国・イタリア", "国連 世界人口推計2024（2024年以降は推計）。",
+     [("un_wpp", "TFR@JPN", "日本"), ("un_wpp", "TFR@KOR", "韓国"), ("un_wpp", "TFR@CHN", "中国"), ("un_wpp", "TFR@ITA", "イタリア")], 1950),
     ("gold", "金価格（USD/トロイオンス）", "世界銀行 Pink Sheet の月次価格。",
      [("commodities", "wb_gold", "金(USD/oz)")], 1960),
     ("gold", "金の実質価格（いまのドル換算）", "米CPIで物価を調整した金価格。1980年の天井と今を同じ物差しで比べられる。",
@@ -209,8 +225,9 @@ def chart_series(con, source, ind, start):
         g = g[g["n"] == len(HYPERSCALERS)]
         df = pd.DataFrame({"date": g["q"].dt.end_time.dt.strftime("%Y-%m-%d"), "value": g["value"] / 1e9})
     else:
-        df = pd.read_sql("select date, value from observations where source=? and indicator=?",
-                         con, params=[source, ind])
+        ind, _, cc = ind.partition("@")  # "指標@国コード" は1か国だけ
+        df = pd.read_sql("select date, value from observations where source=? and indicator=?" + (" and country_code=?" if cc else ""),
+                         con, params=[source, ind] + ([cc] if cc else []))
     if df.empty:
         return []
     return to_series(df, start)[1]
@@ -323,7 +340,7 @@ def main() -> int:
             for t in themes:
                 for c in t["charts"]:
                     for s in c["series"]:
-                        s["id"] = ids.get((s.pop("src"), s.pop("ind")))
+                        s["id"] = ids.get((s.pop("src"), s.pop("ind").split("@")[0]))
             country_key = [ids[k] for k in COUNTRY_KEY if k in ids]
             try:
                 gold = build_gold(con, ids)
@@ -348,7 +365,7 @@ def main() -> int:
         "countries": countries,
         "major": [c for c in MAJOR if any(x["code"] == c for x in countries)],
         "country_key": country_key,
-        "insights": insights[:6],
+        "insights": insights[:8],
         "gold": gold,
         "deep": deep,
         "inds": inds,

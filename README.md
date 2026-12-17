@@ -16,7 +16,7 @@
   - `FRED_API_KEY`（FRED。GitHubからはFREDのCSVが応答しないため必須。https://fred.stlouisfed.org/docs/api/api_key.html で無料取得）
   - `ESTAT_APP_ID`（e-Stat）、`SEC_USER_AGENT`（SEC用。例: `future-data you@example.com`）
 - 公開リポジトリのため、再配布できないデータは Actions では取得・公開しない（`collector/public_filter.py`）
-  - 除外: Yahoo株価（market_prices / stock_prices / ai_sp500_weight）、予測市場（prediction_markets）、金ETF保有量（gold_etf）、FRED の ※付き系列（Moody's・ICE・S&P・Cboe・ミシガン大など）
+  - 除外: Yahoo株価（market_prices / stock_prices / ai_sp500_weight）、予測市場（prediction_markets）、金ETF保有量（gold_etf）、上場BDCの株価÷NAV（bdc_discount）、FRED の ※付き系列（Moody's・ICE・S&P・Cboe・ミシガン大など）
   - これらは PC で `run_extras_windows.bat` を実行したときだけ手元に取得し、動画では出典を明記して引用する
 
 ## 実行方法（Windows）

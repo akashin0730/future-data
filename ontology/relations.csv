@@ -12,3 +12,4 @@ c.valuation,強める,c.recession,,仮説,https://shillerdata.com/,割高な株�
 c.housing,先行する,c.recession,6-18,諸説あり,https://www.nber.org/papers/w13428,住宅は景気循環の先頭に立つことが多い（Leamer 2007）
 c.production,一致する,c.recession,0-3,強い,https://www.chicagofed.org/research/data/cfnai/current-data,生産・活動指数は景気後退と同時に落ちる
 c.forecasts,測る,c.recession,0-12,諸説あり,https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/spf-anxious-index,専門家は景気後退の始まりを当てるのが苦手とされる。市場の見方の参考として使う
+c.private_credit,強める,c.credit,,仮説,https://www.privatemarketsinsights.com/post/semi-liquid-private-credit-funds-borrow-to-pay-departing-investors,解約が続くとファンドは新規融資を減らし借入を増やす（Fang・Goldstein・Zeng 2026）。企業の資金繰りを通じて信用環境を厳しくしうる

@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-RESTRICTED_SOURCES = ["market_prices", "stock_prices", "prediction_markets", "ai_sp500_weight", "gold_etf"]
+RESTRICTED_SOURCES = ["market_prices", "stock_prices", "prediction_markets", "ai_sp500_weight", "gold_etf", "bdc_discount"]
 
 
 def main() -> int:
