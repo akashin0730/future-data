@@ -19,6 +19,13 @@ from pathlib import Path
 
 import pandas as pd
 
+from gold_deep import US_GOLD_OZ
+from gold_deep import build as build_gold
+from insights import build as build_insights
+from insights import load as load_src
+from insights import monthly
+from theme_deep import build as build_deep
+
 HERE = Path(__file__).resolve().parent
 HYPERSCALERS = ["MSFT", "GOOGL", "AMZN", "META", "ORCL"]
 
@@ -49,8 +56,14 @@ CHARTS = [
       ("sec_bdc", "ADS_tender_request_pct", "Apollo ADS"), ("sec_bdc", "ASIF_tender_request_pct", "Ares ASIF")], 2022),
     ("gold", "金価格（USD/トロイオンス）", "世界銀行 Pink Sheet の月次価格。",
      [("commodities", "wb_gold", "金(USD/oz)")], 1960),
+    ("gold", "金の実質価格（いまのドル換算）", "米CPIで物価を調整した金価格。1980年の天井と今を同じ物差しで比べられる。",
+     [("commodities", "__gold_real__", "実質金価格(USD/oz)")], 1970),
     ("gold", "米10年実質金利", "金と逆に動きやすいとされる指標。",
      [("fred_themes", "DFII10", "10年実質金利(%)")], 2003),
+    ("gold", "金銀比価（金価格÷銀価格）", "高いほど銀が金より割安。80倍超は歴史的に銀が割安な水準。",
+     [("commodities", "__gold_silver__", "金銀比価(倍)")], 1970),
+    ("gold", "米国の保有金 ÷ M2", "米国の公的金保有（8,133トン）の時価が、マネーサプライM2の何%に当たるか。過去の天井は1980年と2011年。",
+     [("commodities", "__gold_m2__", "保有金の時価÷M2(%)")], 1970),
     ("sp500", "S&P500 シラーPER（CAPE）", "過去10年の実質利益で見た割高度。長期平均は約17倍。",
      [("market_history", "sp500_cape", "CAPE")], 1881),
     ("sp500", "S&P500 株価と1株利益（月次）", "Robert Shiller のデータ。",
@@ -169,7 +182,24 @@ def to_series(df: pd.DataFrame, start: int | None = None, kind: str | None = Non
     return "date", [[x.strftime("%Y-%m-%d"), round(float(v), 6)] for x, v in zip(df["date"], df["value"])]
 
 
+def gold_derived(con, ind: str) -> pd.DataFrame:
+    """金の派生系列（実質価格・金銀比価・保有金÷M2）を月次で作る。"""
+    g = monthly(load_src(con, "commodities", "wb_gold"))
+    if ind == "__gold_real__":
+        cpi = monthly(load_src(con, "fred", "CPIAUCSL"))
+        v = (g * cpi.iloc[-1] / cpi).dropna() if len(cpi) else g.iloc[0:0]
+    elif ind == "__gold_silver__":
+        v = (g / monthly(load_src(con, "commodities", "wb_silver"))).dropna()
+    else:
+        m2 = monthly(load_src(con, "fred_themes", "M2SL")) * 1e9
+        v = (US_GOLD_OZ * g / m2).dropna() * 100
+    return pd.DataFrame({"date": v.index.strftime("%Y-%m-%d"), "value": v.values})
+
+
 def chart_series(con, source, ind, start):
+    if ind.startswith("__gold_"):
+        df = gold_derived(con, ind)
+        return to_series(df, start)[1] if not df.empty else []
     if ind == "__hyperscaler_capex__":
         q = ",".join("?" * len(HYPERSCALERS))
         df = pd.read_sql(f"select indicator, date, value from observations where source=? and indicator in ({q})",
@@ -299,8 +329,15 @@ def main() -> int:
                     for s in c["series"]:
                         s["id"] = ids.get((s.pop("src"), s.pop("ind")))
             country_key = [ids[k] for k in COUNTRY_KEY if k in ids]
+            try:
+                gold = build_gold(con, ids)
+            except Exception as e:  # noqa: BLE001  金の掘り下げが失敗してもサイトは作る
+                print(f"  金の掘り下げの作成に失敗: {e}")
+                gold = None
+            deep = build_deep(con, ids, HYPERSCALERS)
+            insights = build_insights(con, ids, HYPERSCALERS, gold, deep)
     else:
-        country_key = []
+        country_key, insights, gold, deep = [], [], None, {}
 
     manifests = {}
     for f in ("manifest.json", "manifest_extras.json"):
@@ -315,13 +352,16 @@ def main() -> int:
         "countries": countries,
         "major": [c for c in MAJOR if any(x["code"] == c for x in countries)],
         "country_key": country_key,
+        "insights": insights[:6],
+        "gold": gold,
+        "deep": deep,
         "inds": inds,
         "manifests": manifests,
     }
     (out / "index.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file()) / 1e6
     print(f"site: テーマ{len(themes)}件、グラフ{sum(len(t['charts']) for t in themes)}件、"
-          f"指標{len(inds)}件、国・地域{len(countries)}件、合計{size:.1f}MB → {out}")
+          f"示唆{len(insights)}件、指標{len(inds)}件、国・地域{len(countries)}件、合計{size:.1f}MB → {out}")
     return 0
 
 

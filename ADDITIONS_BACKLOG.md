@@ -45,20 +45,20 @@
 | 3 | un_urbanization | 都市化率予測（2050年まで） | 国連 World Urbanization Prospects | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 4 | unhcr_refugees | 難民・避難民（出身国・受入国） | UNHCR Refugee Data Finder API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 5 | wid_inequality | 上位1%・10%所得/資産シェア | World Inequality Database | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
-| 6 | fao_food | 食料生産・食料価格指数 | FAOSTAT / FAO Food Price Index | ⬜ | |
+| 6 | fao_food | 食料生産・食料価格指数 | FAOSTAT / FAO Food Price Index | ✅ | FAO食料価格指数（月次1990〜、品目別）。CC BY 4.0。約3千行 |
 | 7 | world_happiness | 幸福度スコア | World Happiness Report | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 8 | wipo_patents | 特許出願数 | WIPO IP Statistics | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 9 | unesco_uis | R&D支出・研究者数・就学率 | UNESCO UIS API | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
-| 10 | barro_lee_education | 教育年数（将来予測付き） | Barro-Lee / Wittgenstein Centre | ⬜ | |
-| 11 | wri_aqueduct | 国別水ストレス（2030/2050/2080シナリオ） | WRI Aqueduct 4.0 | ⬜ | CC BY 4.0 |
+| 10 | barro_lee_education | 教育年数（将来予測付き） | Barro-Lee / Wittgenstein Centre | ✅ | ipcc_ssp（Wittgenstein Centre）の平均教育年数で代替（SSP別に2100年まで）。Barro-Leeは2015年で更新停止のため見送り |
+| 11 | wri_aqueduct | 国別水ストレス（2030/2050/2080シナリオ） | WRI Aqueduct 4.0 | ✅ | WRI Aqueduct 4.0（datahub.io整形版）。現状3リスク＋水ストレス将来予測(2030/50/80×3シナリオ)。CC BY 4.0。1.1万行 |
 | 12 | energy_transition | 再エネ容量・EV販売 | IRENA / IEA Global EV Outlook | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 13 | ai_tech | AI投資・論文数 | Stanford AI Index / OECD.AI | ✅ | owid_more でまとめて対応（OWID/世銀経由） |
 | 14 | commodities | 商品価格（月次） | World Bank Pink Sheet | ✅ | commodities でまとめて対応（OWID/世銀経由） |
-| 15 | google_trends | 検索関心度 | Google Trends | ⬜ | 公式APIなし。テーマ単位の手動取得も検討 |
-| 16 | jp_births_monthly | 出生数の月次速報 | 厚労省 人口動態統計速報 / e-Stat | ⬜ | e-StatはESTAT_APP_ID待ち |
-| 17 | jp_land_price | 地価公示 | 国交省 不動産情報ライブラリAPI | ⬜ | APIキー要 |
-| 18 | jp_vacant_houses | 空き家率 | 住宅・土地統計調査（e-Stat） | ⬜ | |
-| 19 | jp_municipal_extinction | 消滅可能性自治体 | 人口戦略会議 2024 / 社人研 地域別推計 | ⬜ | |
+| 15 | google_trends | 検索関心度 | Google Trends | ❌ | 公式APIなし。非公式ライブラリ(pytrends)での自動取得はGoogleの規約に抵触しうるため見送り。動画で使うときは trends.google.com で手動確認し画面を出典付きで引用 |
+| 16 | jp_births_monthly | 出生数の月次速報 | 厚労省 人口動態統計速報 / e-Stat | ⚠️ | e-Statの検索で月次速報の表が見つからず（年次の出生は estat 0003411595 で取得済み）。厚労省サイトのExcelからの取得を検討 |
+| 17 | jp_land_price | 地価公示 | 国交省 不動産情報ライブラリAPI | ⚠️ | 国交省 不動産情報ライブラリAPIのキー（無料、要申請）が必要。ユーザーの申請待ち |
+| 18 | jp_vacant_houses | 空き家率 | 住宅・土地統計調査（e-Stat） | 🔧 | e-Stat 0004021660（R5住調、空き家の種類別・全国/都道府県/21大都市）を sources.json の estat に追加。次の週次フル取得（月曜）で確認 |
+| 19 | jp_municipal_projection | 消滅可能性自治体 | 人口戦略会議 2024 / 社人研 地域別推計 | ✅ | 社人研 令和5年推計（市区町村別2020〜2050）から総人口・高齢化率・20-39歳女性と2020年比増減率を算出（−50%以下が消滅可能性の基準）。5.5万行 |
 
 ## 作業ログ
 - 2026-12-09: バックログ作成。collector/collect_extras.py と extras/ の仕組みを用意（collect.py 本体は触らない）。
@@ -68,3 +68,7 @@
 - 2026-12-10（深夜）: ユーザー「取れるだけ取って」「金・銀・原油・株価を取れるだけ」を受けて一気に追加: ai_sp500_weight, market_prices, stock_prices, commodities, bis_credit, spf_forecasts, finra_margin, owid_more。sec_ai_capex・fred_themes・market_history(原油日次)を拡張。PCは依然オフラインで未テスト。
 - 2026-12-11: 取得は GitHub Actions（future-data-private の collect-full）で動くようになり、全モジュールの取得を確認。gold_etf はSPDRのCSVがPDFになったためSSGAのNAV履歴に切替（純資産・発行口数・NAV、1.7万行）。OWIDの404チャート6件とFRED無効系列1件を除外。ai_sp500_weightはSTZのみ失敗（499/500社）。
 - 2026-12-12: cbo_projections（1.6万行・600系列）と gold_reserves（1.9万行）を追加、Actionsで取得確認。
+- 2026-12-13: fao_food を追加（2,956行）。barro_lee は ipcc_ssp で代替済みとして完了扱い。
+- 2026-12-14: wri_aqueduct を追加（11,312行）。google_trends は規約上見送り。
+- 2026-12-15: e-Stat表をActions経由で調査。空き家(0004021660)をestatに追加。出生月次は表が見つからず⚠️、地価はAPIキー待ち⚠️。
+- 2026-12-16: jp_municipal_projection を追加（54,628行）。⬜はなくなった。残りは⚠️2件（出生月次、地価=APIキー待ち）と🔧1件（空き家=週次フル取得で確認）。毎日の予定タスクは終了し、12/21に空き家の確認だけ行う。

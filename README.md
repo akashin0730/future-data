@@ -10,6 +10,7 @@
 
 - 取得したデータ: Releases の **data-latest**（`future_data.sqlite.gz` / `observations.csv.gz` / `tidy.zip` など）。毎回上書き
 - 公開サイト: https://akashin0730.github.io/future-data/ （主要グラフ・指標一覧・ダウンロード。取得のたびに更新。`collector/build_site.py` と `site_template/`）
+  - 金ページの掘り下げ（過去の大調整・買い時のサイン・長期の上値）は `collector/gold_deep.py` が公開データから計算。金融機関の予想など報道ベースの数字は `collector/notes/gold_outlook.json` を手で更新する
 - 成功・失敗の一覧: 各実行ページの Summary と、リポジトリの `status/` フォルダ
 - APIキーはリポジトリに書かず、Settings → Secrets and variables → Actions に登録
   - `FRED_API_KEY`（FRED。GitHubからはFREDのCSVが応答しないため必須。https://fred.stlouisfed.org/docs/api/api_key.html で無料取得）
