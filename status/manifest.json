@@ -1,9 +1,9 @@
 {
-  "started_at": "2026-12-19T00:00:30.020010+00:00",
+  "started_at": "2026-12-19T23:39:29.544935+00:00",
   "sources": {
     "worldbank": {
-      "status": "error",
-      "error": "HTTP 502: https://api.worldbank.org/v2/country/all/indicator/SP.DYN.TFRT.IN"
+      "status": "ok",
+      "rows": 286441
     },
     "imf": {
       "status": "ok",
@@ -30,6 +30,6 @@
       "rows": 121062
     }
   },
-  "total_rows": 1711876,
-  "finished_at": "2026-12-19T00:02:26.160206+00:00"
+  "total_rows": 1712324,
+  "finished_at": "2026-12-19T23:57:04.958615+00:00"
 }

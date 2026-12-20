@@ -3,7 +3,7 @@
 - 概念・テーマ: 15
 - つながり: 14
 - 地図につながっている指標: 44
-- データにある指標: 1993（地図にまだつながっていないものはソース別に下）
+- データにある指標: 2018（地図にまだつながっていないものはソース別に下）
 
 ## 壊れた参照
 
@@ -28,6 +28,7 @@
 | ipcc_ssp | 35 |
 | wri_aqueduct | 31 |
 | owid_more | 28 |
+| worldbank | 27 |
 | github_csv | 19 |
 | market_history | 10 |
 | imf | 9 |
@@ -37,5 +38,4 @@
 | jp_municipal_projection | 4 |
 | owid | 3 |
 | finra_margin | 3 |
-| worldbank | 2 |
 | gold_reserves | 2 |
