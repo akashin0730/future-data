@@ -140,6 +140,69 @@ def sec(h, sub, *blocks):
 
 
 # ---------- リセッション ----------
+def own_model_section(con):
+    """独自の確率モデル（recession_model.py）と、当時のデータだけで予測し直した過去検証。"""
+    try:
+        import recession_model as rm
+        r = rm.run(con)
+    except Exception as e:  # noqa: BLE001  モデルが落ちてもページ全体は出す
+        print(f"   !! 独自モデル: {e}")
+        return None, None
+    if not r:
+        return None, None
+
+    def pct(v):
+        return _f(v * 100, 0, "%") if v is not None and not pd.isna(v) else "―"
+
+    ln, sn = r["lead_now"], r["spread_now"]
+    kp = [["今後12か月に始まる確率（金利差＋社債）", pct(ln["p"]), f"{ym(ln['t'])}時点"],
+          ["同（金利差だけ）", pct(sn["p"]), f"{ym(sn['t'])}時点・NY連銀型"],
+          ["参考: 平均（1968年以降の拡大期）", pct(r["rate"]), "毎月同じ確率を出した場合"]]
+    if "now_now" in r:
+        kp.append(["もう始まっている確率（失業保険＋雇用）", pct(r["now_now"]["p"]), f"{ym(r['now_now']['t'])}時点"])
+    before = [[ym(x["start"])] + [pct(x[(k, m)]) for k in ("lead", "spread") for m in (12, 6, "max")] for x in r["before"]]
+    fa = [[x["name"], pct(x["lead"]), f"{x[('lead', 'n50')]}か月", pct(x["spread"]), f"{x[('spread', 'n50')]}か月"]
+          for x in r["false"]]
+    ev = []
+    for tag, e in (("1985〜最新", r["ev"]), ("1985〜2021年", r["ev_pre22"])):
+        for k, name in (("lead", "金利差＋社債"), ("spread", "金利差だけ")):
+            x = e[k]
+            ev.append([name, tag, f"{x['auc']:.2f}", _f(x["skill"] * 100, 0, "%", sign=True)])
+    blocks = [{"t": "kpis", "items": kp},
+              {"t": "table", "title": "過去の景気後退の前に、何%を出していたか（当時のデータだけで推定し直した値）",
+               "cols": ["始まり", "金利差＋社債 12か月前", "6か月前", "直前1年の最大", "金利差だけ 12か月前", "6か月前", "直前1年の最大"],
+               "rows": before},
+              {"t": "table", "title": "空振りした時期（12か月以内に景気後退が来なかったのに確率が上がった）",
+               "cols": ["時期", "金利差＋社債 最大", "50%超の月数", "金利差だけ 最大", "50%超の月数"], "rows": fa,
+               "note": "2006年は景気後退が来たが、12か月より前に出た早すぎる警報。"},
+              {"t": "table", "title": "検証の成績",
+               "cols": ["モデル", "期間", "見分ける力（AUC、0.5=当てずっぽう、1=完璧）", "平均と比べた誤差の改善（ブライアスコア）"],
+               "rows": ev, "note": "2022〜24年の長い逆イールドで確率がほぼ100%のまま景気後退が来ず、ここで成績が大きく落ちる。"}]
+    if "now_now" in r:
+        def lag_txt(x):
+            if x is None:
+                return "超えず"
+            return "その月" if x == 0 else (f"{x}か月後" if x > 0 else f"始まる{-x}か月前")
+        det = [[ym(x["start"]), lag_txt(x["lag"]), pct(x["max"])] for x in r["detect"]]
+        e = r["ev_now"]
+        note = f"見分ける力（AUC）{e['auc']:.2f}、平均と比べた誤差の改善 {e['skill'] * 100:+.0f}%。"
+        if "ev_now_current" in r:
+            note += f"改定後の数字で検証するとAUC {r['ev_now_current']['auc']:.2f}。"
+        blocks.append({"t": "table", "title": "足元モデル: 景気後退が始まってから、何か月で50%を超えたか",
+                       "cols": ["始まり", "50%を超えた時期", "最大"], "rows": det, "note": note})
+    sens = "・".join(f"{rm.LABELS[c]}が{d:+g}{rm.UNITS[c]}動くと{x * 100:+.0f}pt" for c, d, x in ln["sens"])
+    vals = "、".join(f"{rm.LABELS[c]} {_f(v, 2, rm.UNITS[c], sign=True)}" for c, v in ln["x"].items())
+    blocks.append({"t": "p", "text": f"いまの値: {vals}。確率の動き方（いまの値の周り）: {sens}。"})
+    blocks.append({"t": "p", "text": "作り方: 1985年以降の毎月、その時点で結果が分かっていたデータ（12か月前まで）だけで推定し直して確率を出した。"
+                   "労働データは「当時発表された数字」（ALFREDの初回発表値・発表時点の伸び）を使う（"
+                   + "、".join(f"{rm.LABELS.get(k, k)}: {v}" for k, v in r["info"].items()) + "）。"
+                   "組み合わせは当てはまりで選ばず、先行研究（金利差＋社債の超過プレミアム、FRBのFavaraほか2016年）に合わせて先に決めた。"
+                   "景気後退は1985年以降4回しかなく、数字の幅は大きい。NBERの判定の遅れ（約1年）は12か月で分かったとみなしており、やや甘い。"})
+    sub = ("複数のサインを組み合わせた確率を、当時手に入ったデータだけで毎月出し直し、過去の景気後退の前に何%を出していたか、"
+           "空振りはどれだけあったかを確かめる。")
+    return sec("独自の確率モデルと過去の検証", sub, *blocks), r
+
+
 def recession_signals(con):
     starts = rec_starts(con)
     out = []
@@ -236,6 +299,12 @@ def recession(con, ids) -> dict | None:
         vals = [v for v in vals if v is not None and not pd.isna(v)]
         return np.mean(vals) if vals else None
 
+    own_sec, own = own_model_section(con)
+    if own:
+        po = own["ps"]["lead"].copy()
+        po.loc[own["lead_now"]["t"]] = own["lead_now"]["p"]
+        probs.insert(0, ("独自モデル（金利差＋社債）", own["lead_now"]["p"] * 100, po * 100, f"{ym(own['lead_now']['t'])}から12か月"))
+
     prob_rows = [[n, _f(v, 0, "%"), rank_txt(s), _f(before_avg(s), 0, "%"), w] for n, v, s, w in probs]
 
     # 過去の景気後退の一覧
@@ -299,6 +368,7 @@ def recession(con, ids) -> dict | None:
         sec("いまの位置", "景気後退の「確率」と「サインの数」を、過去の景気後退の直前と並べる。", {"t": "kpis", "items": kp},
             {"t": "table", "title": "景気後退確率を並べる", "cols": ["推計", "いま", "過去の中で", "過去の景気後退の半年前（平均）", "対象"],
              "rows": prob_rows, "note": "推計の方法で差が大きい。金利差モデルは低め、エコノミストは高めに出やすい。"}),
+        own_sec,
         sec("サイン一覧", f"過去の景気後退の前に点灯してきたサイン。{len(sigs)}個中{lit}個が点灯。実績は「景気後退の始まりの24か月前までに点灯していたか」と「点灯したのに24か月以内に何も起きなかった回数（空振り）」。",
             {"t": "signals", "items": strip(sigs)},
             link_block(ids, [(("fred_themes", "T10Y3M"), "長短金利差"), (("fred_themes", "SAHMREALTIME"), "サーム・ルール"),

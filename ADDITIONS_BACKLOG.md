@@ -20,6 +20,7 @@
 | T3 | sec_ai_capex | AIバブル | MSFT/GOOGL/AMZN/META/ORCL/NVDA/AVGO/AMD/AAPL の四半期capex・売上・純利益 | SEC EDGAR | ✅ | PC未テスト。User-Agentに連絡先が要る可能性（SEC_USER_AGENT） |
 | T4 | nyfed_recession | リセッション | NY連銀 12ヶ月後の景気後退確率 | NY連銀 Prob_Rec.xlsx | ✅ | PC未テスト。要openpyxl |
 | T4b | fed_ebp | リセッション | 超過社債プレミアム(EBP)・GZスプレッド・EBPモデルの景気後退確率（月次1973〜） | FRB ebp_csv.csv | ✅ | リセッションのスレッドからの依頼。PC未テスト |
+| T4c | alfred_first | リセッション | 雇用者数・失業率・鉱工業生産・失業保険申請の初回発表値、雇用者数の発表時点の伸び | ALFRED（FRED API） | ✅ | リセッションの独自モデルの過去検証用（2026-12-23） |
 | T5 | spf_forecasts | リセッション・S&P | 専門家予測調査（景気後退確率=Anxious Index、GDP・インフレ・金利予測） | フィラデルフィア連銀 SPF | ✅ | 公開・出典明記 |
 | T6 | fed_sep | リセッション・金 | FOMC経済見通し（ドットチャート、成長・失業・金利の中央値） | FRB SEP（FRED経由） | ✅ | fred_themes に統合 |
 | T7 | cbo_projections | 金・マクロ | CBOの10年経済・財政見通し、長期(30年)見通し 600系列 | CBO公式 GitHub(US-CBO/cbo-data) | ✅ | パブリックドメイン。1.6万行 |
@@ -73,3 +74,4 @@
 - 2026-12-15: e-Stat表をActions経由で調査。空き家(0004021660)をestatに追加。出生月次は表が見つからず⚠️、地価はAPIキー待ち⚠️。
 - 2026-12-16: jp_municipal_projection を追加（54,628行）。⬜はなくなった。残りは⚠️2件（出生月次、地価=APIキー待ち）と🔧1件（空き家=週次フル取得で確認）。毎日の予定タスクは終了し、12/21に空き家の確認だけ行う。
 - 2026-12-21: 空き家（estat 0004021660）を週次取得で確認し✅。予定タスクは終了。
+- 2026-12-23: alfred_first を追加（リセッションのスレッド。Actionsの試し実行で取得確認、9,266行）。
