@@ -92,16 +92,17 @@ def _m(s: pd.Series) -> pd.Series:
     return monthly(s) if len(s) else s
 
 
-def features(con) -> tuple[pd.DataFrame, dict]:
+def features(con, vintage: str = "first") -> tuple[pd.DataFrame, dict]:
+    """vintage="first": 労働データは発表時点の数字（あれば）。"current": 改定後の現在の値（比較用）。"""
     info = {}
     gs, tb = _m(load(con, "fred_themes", "GS10")), _m(load(con, "fred_themes", "TB3MS"))
     spread = gs - tb
-    ebp = _m(load(con, "fed_ebp", "fed_ebp")).shift(1)
-    sahm = _m(load(con, "fred_themes", "SAHMREALTIME")).shift(1)
+    ebp = _m(load(con, "fed_ebp", "fed_ebp")).shift(1, freq="ME")  # 翌月に使う（索引も1か月先へ伸ばす）
+    sahm = _m(load(con, "fred_themes", "SAHMREALTIME")).shift(1, freq="ME")
 
     ic_cur = load(con, "fred_themes", "ICSA")
     ic_first = load(con, "alfred_first", "ICSA")
-    if len(ic_first):
+    if vintage == "first" and len(ic_first):
         ic = ic_first.combine_first(ic_cur)  # 初回発表値が無い古い時期だけ現在の値
         info["claims"] = f"初回発表値（{ic_first.index[0].year}年以降。それより前は現在の値）"
     else:
@@ -109,18 +110,16 @@ def features(con) -> tuple[pd.DataFrame, dict]:
     icm = ic.resample("ME").mean().dropna()
     claims = (icm / icm.rolling(12).min() - 1) * 100
 
-    pay = load(con, "alfred_first", "PAYEMS")
     cur = _m(load(con, "fred_themes", "PAYEMS"))
-    if len(pay):
-        pay = _m(pay)
-        g_first = ((pay / pay.shift(3)) ** 4 - 1) * 100
-        g_cur = ((cur / cur.shift(3)) ** 4 - 1) * 100
-        payroll = g_first.combine_first(g_cur)  # 初回発表値が無い古い時期だけ現在の値
-        info["payroll"] = f"初回発表値（{pay.index[0].year}年以降。それより前は現在の値）"
+    g_cur = ((cur / cur.shift(3)) ** 4 - 1) * 100
+    rt = _m(load(con, "alfred_first", "PAYEMS_rt_g3"))
+    if vintage == "first" and len(rt):
+        payroll = rt.combine_first(g_cur)  # 発表時点の数字が無い古い時期だけ現在の値
+        info["payroll"] = f"発表時点の数字（{rt.index[0].year}年以降。それより前は現在の値）"
     else:
-        payroll = ((cur / cur.shift(3)) ** 4 - 1) * 100
+        payroll = g_cur
         info["payroll"] = "現在の値（改定後）"
-    payroll = payroll.shift(1)
+    payroll = payroll.shift(1, freq="ME")
     payroll, claims, sahm = (x.clip(*CLIP[k]) for k, x in (("payroll", payroll), ("claims", claims), ("sahm", sahm)))
 
     rec = _m(load(con, "fred", "USREC"))
@@ -265,6 +264,11 @@ def run(con) -> dict | None:
         out["pn"] = pn
         out["ev_now"] = evaluate(df, pn, "now")
         out["detect"], out["detect_fa"] = now_detect(df, pn)
+        if "初回" in info["claims"] or "発表時点" in info["payroll"]:
+            dc, _ = features(con, "current")
+            pc = backtest(dc, now_cols, "now")
+            out["ev_now_current"] = evaluate(dc, pc, "now")
+            out["detect_current"], _ = now_detect(dc, pc)
         t3 = df[now_cols].dropna().index[-1]
         b3, p3 = fit_predict(df, now_cols, t_now_end, t3, "now")
         out["now_now"] = {"t": t3, "p": p3, "b": b3, "x": df.loc[t3, now_cols].to_dict(),
@@ -294,6 +298,9 @@ def report(r: dict) -> str:
         for row in r["detect"]:
             L.append(f"  {row['start']:%Y-%m}: 50%超えまで {row['lag']}か月 最大 {row['max']*100:.0f}%")
         L.append(f"  空振り: {r['detect_fa']}")
+        if "ev_now_current" in r:
+            e = r["ev_now_current"]
+            L.append(f"  改定後の数字で検証すると AUC={e['auc']:.3f} Brier={e['brier']:.4f} 50%超えまで " + ", ".join(f"{x['start']:%Y-%m}:{x['lag']}" for x in r["detect_current"]))
         L.append("  感応度: " + ", ".join(f"{c} {d:+g}→{x*100:+.1f}pt" for c, d, x in nn["sens"]))
     L.append("データ: " + ", ".join(f"{k}={v}" for k, v in r["info"].items()))
     return "\n".join(L)
