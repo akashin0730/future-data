@@ -20,6 +20,12 @@
   注意: NBERの景気後退の判定は1年ほど遅れて発表されるが、ここでは12か月で分かったとみなす（やや甘い）。
         EBPは後から再推計されるため、厳密な「当時の値」ではない。
 
+見直し（2026-12-24）で足したもの
+  幅: 景気循環（景気後退の終わりから次の終わりまで）を単位に選び直して推定をやり直し、いまの確率の80%幅を出す。
+      景気後退は8〜9回しかないので、1点の数字（例 9%）だけを出すと確かさを過大に見せる。
+  今月ここまで: モデルの確率は月平均の金利が出そろう翌月まで動かない。日次の金利差（T10Y3M）の今月平均で先に計算する。
+  確率帯ごとの実績: 過去検証で「○%台」と出した月のうち、実際に12か月以内に始まった割合。高い確率ほど出しすぎる癖を見る。
+
 python collector/recession_model.py --db data/future_data.sqlite で結果をそのまま表示できる。
 """
 from __future__ import annotations
@@ -47,6 +53,8 @@ UNITS = {"spread": "%", "ebp": "%pt", "sahm": "", "claims": "%", "payroll": "%"}
 # 「この値が1単位動くと」の説明に使う、分かりやすい幅
 STEP = {"spread": 1.0, "ebp": 0.5, "sahm": 0.3, "claims": 10.0, "payroll": 1.0}
 # 景気後退が12か月以内に来なかったのに確率が上がりやすかった時期（2006年は来たが早すぎた）
+BANDS = [0, 0.05, 0.10, 0.20, 0.50, 1.0001]   # 確率帯ごとの実績を数える区切り
+N_BOOT = 500
 FALSE_ALARMS = [("1998年（LTCM危機）", "1998-06", "1999-06"), ("2006年（早すぎた逆イールド）", "2006-06", "2006-12"),
                 ("2022〜24年（長い逆イールド）", "2022-07", "2024-12")]
 
@@ -226,6 +234,63 @@ def now_detect(df: pd.DataFrame, p: pd.Series, thr: float = 0.5) -> tuple[list[d
                   "late_end_months": int(((off >= thr) & near_end).sum())}
 
 
+def interval(df: pd.DataFrame, cols: list[str], xs: list[np.ndarray], t_end, n: int = N_BOOT) -> list[tuple[float, float]]:
+    """いまの確率の80%幅。景気循環を単位に、同じ数だけ重複ありで選び直して推定し直す（月単位で選ぶと幅を狭く見せてしまう）。"""
+    tr = _train(df, cols, "y", t_end)
+    cyc = (df["rec"].diff() == -1).cumsum().reindex(tr.index)
+    groups = [g for _, g in tr.groupby(cyc)]
+    rng = np.random.default_rng(0)   # 毎日同じ幅が出るように固定
+    res = []
+    for _ in range(n):
+        s = pd.concat([groups[i] for i in rng.integers(0, len(groups), len(groups))])
+        if s["y"].sum() == 0:
+            continue
+        try:
+            b = probit(np.c_[np.ones(len(s)), s[cols].to_numpy()], s["y"].to_numpy())
+        except np.linalg.LinAlgError:
+            continue
+        res.append([float(_cdf(b[0] + x @ b[1:])) for x in xs])
+    if len(res) < n // 2:
+        return [(float("nan"), float("nan"))] * len(xs)
+    q = np.nanpercentile(np.array(res), [10, 90], axis=0)
+    return [(float(q[0, i]), float(q[1, i])) for i in range(len(xs))]
+
+
+def latest_inputs(con, df: pd.DataFrame, t_last) -> dict | None:
+    """t_last（月平均が出そろった最後の月）より後の、今月ここまでの値。
+    金利差は日次の T10Y3M（3か月物が債券換算）の今月平均に、モデルが使う GS10−TB3MS との差（直近12か月の平均）を足してそろえる。
+    社債の超過プレミアムは、発表済みの最新の月の値。"""
+    d = load(con, "fred_themes", "T10Y3M")
+    if not len(d):
+        return None
+    cur = d[d.index > t_last]
+    if not len(cur):
+        return None
+    cur = cur[cur.index.to_period("M") == cur.index[-1].to_period("M")]
+    gap = (df["spread"] - d.resample("ME").mean()).dropna()
+    gap = gap[gap.index <= t_last].tail(12)
+    if len(gap) < 6:
+        return None
+    out = {"t": cur.index[-1], "days": int(len(cur)), "spread": float(cur.mean() + gap.mean())}
+    ebp = _m(load(con, "fed_ebp", "fed_ebp"))
+    if len(ebp):
+        out["ebp"], out["ebp_t"] = float(ebp.iloc[-1]), ebp.index[-1]
+    return out
+
+
+def calibration(df: pd.DataFrame, p: pd.Series, until=None) -> list[dict]:
+    """過去検証で出した確率を帯に分け、その月から12か月以内に実際に始まった割合を数える。"""
+    d = pd.DataFrame({"p": p, "y": df["y"]}).dropna()
+    if until is not None:
+        d = d[d.index <= pd.Timestamp(until)]
+    rows = []
+    for a, b in zip(BANDS[:-1], BANDS[1:]):
+        w = d[(d.p >= a) & (d.p < b)]
+        rows.append({"lo": a, "hi": min(b, 1.0), "n": int(len(w)), "freq": float(w.y.mean()) if len(w) else float("nan"),
+                     "mean": float(w.p.mean()) if len(w) else float("nan")})
+    return rows
+
+
 def sensitivity(b, cols, x_now, p_now) -> list[tuple[str, float, float]]:
     out = []
     for i, c in enumerate(cols):
@@ -259,6 +324,27 @@ def run(con) -> dict | None:
     out["spread_now"] = {"t": t2, "p": fit_predict(df, ["spread"], t_y, t2)[1]}
     out["rate"] = float(df.loc[df.rec == 0, "y"].mean())
 
+    # 幅・今月ここまで・確率帯ごとの実績（どれかが落ちても本体の数字は出す）
+    try:
+        x1 = df.loc[t1, lead_cols].to_numpy(float)
+        xs_lead, xs_sp = [x1], [df.loc[[t2], ["spread"]].to_numpy(float)[0]]
+        lt = latest_inputs(con, df, max(t1, t2))
+        if lt:
+            xl = np.array([lt["spread"] if c == "spread" else lt.get("ebp", df.at[t1, c]) for c in lead_cols], float)
+            lt["p"] = float(_cdf(b[0] + xl @ b[1:]))
+            bs = fit_predict(df, ["spread"], t_y, t2)[0]
+            lt["p_spread"] = float(_cdf(bs[0] + lt["spread"] * bs[1]))
+            xs_lead.append(xl)
+            xs_sp.append(np.array([lt["spread"]]))
+            out["latest"] = lt
+        il, isp = interval(df, lead_cols, xs_lead, t_y), interval(df, ["spread"], xs_sp, t_y)
+        out["lead_now"]["band"], out["spread_now"]["band"] = il[0], isp[0]
+        if lt:
+            lt["band"], lt["band_spread"] = il[1], isp[1]
+        out["calib"] = {k: calibration(df, p) for k, p in ps.items()}
+    except Exception as e:  # noqa: BLE001
+        print(f"   !! 幅・今月ここまでの計算: {e}")
+
     if now_cols:
         pn = backtest(df, now_cols, "now")
         out["pn"] = pn
@@ -281,6 +367,15 @@ def report(r: dict) -> str:
     ln = r["lead_now"]
     L.append(f"[先行] {ln['t']:%Y-%m}時点 今後12か月に始まる確率 {ln['p']*100:.1f}%（金利差だけ {r['spread_now']['p']*100:.1f}%、平均 {r['rate']*100:.1f}%）")
     L.append("  係数: " + ", ".join(f"{c}={v:+.3f}" for c, v in zip(["const"] + r["lead_cols"], ln["b"])) + "  値: " + str({k: round(v, 2) for k, v in ln["x"].items()}))
+    if "band" in ln:
+        L.append(f"  80%幅: 金利差＋社債 {ln['band'][0]*100:.0f}〜{ln['band'][1]*100:.0f}%、金利差だけ {r['spread_now']['band'][0]*100:.0f}〜{r['spread_now']['band'][1]*100:.0f}%")
+    if "latest" in r:
+        lt = r["latest"]
+        L.append(f"  今月ここまで（{lt['t']:%Y-%m-%d}、{lt['days']}営業日）: 金利差 {lt['spread']:+.2f}%、社債 {lt.get('ebp', float('nan')):+.2f} → "
+                 f"{lt['p']*100:.1f}%（幅 {lt['band'][0]*100:.0f}〜{lt['band'][1]*100:.0f}%）、金利差だけ {lt['p_spread']*100:.1f}%"
+                 f"（幅 {lt['band_spread'][0]*100:.0f}〜{lt['band_spread'][1]*100:.0f}%）")
+    for k, rows in r.get("calib", {}).items():
+        L.append(f"  確率帯ごとの実績[{k}] " + " | ".join(f"{x['lo']*100:.0f}〜{x['hi']*100:.0f}%: {x['n']}か月中 {x['freq']*100:.0f}%" for x in rows if x["n"]))
     L.append("  感応度: " + ", ".join(f"{c} {d:+g}→{x*100:+.1f}pt" for c, d, x in ln["sens"]))
     for tag, ev in (("全期間", r["ev"]), ("2021年まで", r["ev_pre22"])):
         for k, e in ev.items():

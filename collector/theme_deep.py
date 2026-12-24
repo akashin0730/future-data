@@ -154,10 +154,18 @@ def own_model_section(con):
     def pct(v):
         return _f(v * 100, 0, "%") if v is not None and not pd.isna(v) else "―"
 
+    def band(b):
+        return f"・幅{b[0] * 100:.0f}〜{b[1] * 100:.0f}%" if b and not pd.isna(b[0]) else ""
+
     ln, sn = r["lead_now"], r["spread_now"]
-    kp = [["今後12か月に始まる確率（金利差＋社債）", pct(ln["p"]), f"{ym(ln['t'])}時点"],
-          ["同（金利差だけ）", pct(sn["p"]), f"{ym(sn['t'])}時点・NY連銀型"],
+    kp = [["今後12か月に始まる確率（金利差＋社債）", pct(ln["p"]), f"{ym(ln['t'])}時点{band(ln.get('band'))}"],
+          ["同（金利差だけ）", pct(sn["p"]), f"{ym(sn['t'])}時点{band(sn.get('band'))}・NY連銀型"],
           ["参考: 平均（1968年以降の拡大期）", pct(r["rate"]), "毎月同じ確率を出した場合"]]
+    lt = r.get("latest")
+    if lt:
+        day = f"{lt['t'].month}月{lt['t'].day}日まで"
+        kp.insert(0, ["今月ここまでの金利で計算（金利差＋社債）", pct(lt["p"]), f"{day}{band(lt.get('band'))}"])
+        kp.insert(1, ["同（金利差だけ）", pct(lt["p_spread"]), f"{day}{band(lt.get('band_spread'))}"])
     if "now_now" in r:
         kp.append(["もう始まっている確率（失業保険＋雇用）", pct(r["now_now"]["p"]), f"{ym(r['now_now']['t'])}時点"])
     before = [[ym(x["start"])] + [pct(x[(k, m)]) for k in ("lead", "spread") for m in (12, 6, "max")] for x in r["before"]]
@@ -178,6 +186,16 @@ def own_model_section(con):
               {"t": "table", "title": "検証の成績",
                "cols": ["モデル", "期間", "見分ける力（AUC、0.5=当てずっぽう、1=完璧）", "平均と比べた誤差の改善（ブライアスコア）"],
                "rows": ev, "note": "2022〜24年の長い逆イールドで確率がほぼ100%のまま景気後退が来ず、ここで成績が大きく落ちる。"}]
+    if r.get("calib"):
+        cal = []
+        for x, y in zip(r["calib"]["lead"], r["calib"]["spread"]):
+            def cell(v):
+                return f"{v['n']}か月中 {v['freq'] * 100:.0f}%" if v["n"] else "―"
+            cal.append([f"{x['lo'] * 100:.0f}〜{x['hi'] * 100:.0f}%", cell(x), cell(y)])
+        blocks.append({"t": "table", "title": "確率の帯ごとの実績（その確率を出した月のうち、実際に12か月以内に始まった割合）",
+                       "cols": ["モデルが出した確率", "金利差＋社債", "金利差だけ"], "rows": cal,
+                       "note": "20%未満の帯は出した確率と実績がほぼ合っている。50%以上の帯は実績が35〜40%で、高い確率ほど出しすぎている"
+                               "（2022〜24年の空振りが大きい）。低い数字のほうが信用でき、高い数字は割り引いて読む。"})
     if "now_now" in r:
         def lag_txt(x):
             if x is None:
@@ -193,6 +211,16 @@ def own_model_section(con):
     sens = "・".join(f"{rm.LABELS[c]}が{d:+g}{rm.UNITS[c]}動くと{x * 100:+.0f}pt" for c, d, x in ln["sens"])
     vals = "、".join(f"{rm.LABELS[c]} {_f(v, 2, rm.UNITS[c], sign=True)}" for c, v in ln["x"].items())
     blocks.append({"t": "p", "text": f"いまの値: {vals}。確率の動き方（いまの値の周り）: {sens}。"})
+    how = ""
+    if ln.get("band"):
+        how += ("幅の読み方: 景気後退は1968年以降8〜9回しかない。景気循環を単位に選び直して推定をやり直すと、10回中8回がこの幅に入る。"
+                "幅が平均（" + pct(r["rate"]) + "）をまたぐあいだは、「平均より低い／高い」とは言い切れない。")
+    if lt:
+        how += (f"今月ここまで: モデルは月平均の金利を使うので、月が終わるまで数字が動かない。日次の金利差（今月{lt['days']}営業日の平均を"
+                f"月次の系列にそろえて{lt['spread']:+.2f}%）" + (f"と、発表済みの最新の社債の超過プレミアム（{ym(lt['ebp_t'])}、{lt['ebp']:+.2f}%pt）" if "ebp" in lt else "")
+                + "で先に計算した。")
+    if how:
+        blocks.append({"t": "p", "text": how})
     blocks.append({"t": "p", "text": "作り方: 1985年以降の毎月、その時点で結果が分かっていたデータ（12か月前まで）だけで推定し直して確率を出した。"
                    "労働データは「当時発表された数字」（ALFREDの初回発表値・発表時点の伸び）を使う（"
                    + "、".join(f"{rm.LABELS.get(k, k)}: {v}" for k, v in r["info"].items()) + "）。"
